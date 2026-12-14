@@ -93,22 +93,52 @@ class SystemSettingController extends Controller
             ? (array) $request->input('settings')
             : [];
 
-        $regStart = $request->input('registration_start_date') ?? ($settingsPayload['registration_start_date'] ?? null);
-        $regEnd = $request->input('registration_end_date') ?? ($settingsPayload['registration_end_date'] ?? null);
-        $releaseIso = $request->input('team_release_date_iso') ?? ($settingsPayload['team_release_date_iso'] ?? null);
+        $oldSettings = AppSetting::all()->pluck('value', 'key')->toArray();
 
-        if ($regStart && $regEnd && $regEnd < $regStart) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Rentang jadwal pendaftaran tidak valid: tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
-                'errors' => [
-                    'registration_end_date' => ['Rentang jadwal pendaftaran tidak valid: tanggal selesai tidak boleh lebih awal dari tanggal mulai.'],
-                ],
-            ], 422);
+        $incomingRegStart = trim((string) ($request->input('registration_start_date') ?? ($settingsPayload['registration_start_date'] ?? ''))) ?: null;
+        $incomingRegEnd = trim((string) ($request->input('registration_end_date') ?? ($settingsPayload['registration_end_date'] ?? ''))) ?: null;
+        $incomingReleaseIso = trim((string) ($request->input('team_release_date_iso') ?? ($settingsPayload['team_release_date_iso'] ?? ''))) ?: null;
+
+        if ($incomingRegStart !== null || $incomingRegEnd !== null) {
+            $effectiveRegStart = $incomingRegStart ?? (trim((string) ($oldSettings['registration_start_date'] ?? '')) ?: null);
+            $effectiveRegEnd = $incomingRegEnd ?? (trim((string) ($oldSettings['registration_end_date'] ?? '')) ?: null);
+
+            if (! $effectiveRegStart || ! $effectiveRegEnd) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Tanggal mulai dan tanggal selesai pendaftaran wajib diisi keduanya.',
+                    'errors' => [
+                        'registration_end_date' => ['Tanggal mulai dan tanggal selesai pendaftaran wajib diisi keduanya.'],
+                    ],
+                ], 422);
+            }
+
+            if ($effectiveRegEnd < $effectiveRegStart) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Rentang jadwal pendaftaran tidak valid: tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
+                    'errors' => [
+                        'registration_end_date' => ['Rentang jadwal pendaftaran tidak valid: tanggal selesai tidak boleh lebih awal dari tanggal mulai.'],
+                    ],
+                ], 422);
+            }
+
+            if ($effectiveRegEnd === $effectiveRegStart) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Periode pendaftaran harus berupa rentang minimal dua tanggal (tanggal selesai harus setelah tanggal mulai).',
+                    'errors' => [
+                        'registration_end_date' => ['Periode pendaftaran harus berupa rentang minimal dua tanggal (tanggal selesai harus setelah tanggal mulai).'],
+                    ],
+                ], 422);
+            }
         }
 
-        $effectiveRegStart = $regStart ?? $regEnd;
-        if ($releaseIso && $effectiveRegStart && $releaseIso < $effectiveRegStart) {
+        $compareRegStart = $incomingRegStart
+            ?? (trim((string) ($oldSettings['registration_start_date'] ?? '')) ?: null)
+            ?? (trim((string) ($oldSettings['registration_end_date'] ?? '')) ?: null);
+
+        if ($incomingReleaseIso && $compareRegStart && $incomingReleaseIso < $compareRegStart) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Tanggal rilis tim tidak boleh lebih awal dari jadwal pendaftaran.',
@@ -117,8 +147,6 @@ class SystemSettingController extends Controller
                 ],
             ], 422);
         }
-
-        $oldSettings = AppSetting::all()->pluck('value', 'key')->toArray();
 
         DB::transaction(function () use ($request, $settingsPayload) {
             // 1. Toggle is_role_2_required (wajib / opsional)

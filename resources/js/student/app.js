@@ -690,7 +690,7 @@ async function loadDosenData(force = false, silent = false) {
     }
 
     try {
-        const [settingsRes, rolesRes, evalAllRes, studentsPagedRes, usersRes, allStudentsRes, teamsRes, assistantsRes, complaintsRes] = await Promise.allSettled([
+        const [settingsRes, rolesRes, evalAllRes, studentsPagedRes, usersRes, allStudentsRes, teamsRes, assistantsRes, complaintsRes, unassignedRes] = await Promise.allSettled([
             fetchSettings(),
             fetchRoles(),
             fetchEvaluations({ per_page: 'all' }),
@@ -709,6 +709,7 @@ async function loadDosenData(force = false, silent = false) {
             fetchTeams(),
             fetchAssistants(),
             fetchComplaints(),
+            fetchAvailableStudents(),
         ]);
 
         if (settingsRes.status === 'fulfilled') {
@@ -749,6 +750,9 @@ async function loadDosenData(force = false, silent = false) {
         }
         if (complaintsRes.status === 'fulfilled') {
             state.dosen.complaints = Array.isArray(complaintsRes.value?.data) ? complaintsRes.value.data : [];
+        }
+        if (unassignedRes.status === 'fulfilled') {
+            state.dosen.unassignedStudents = Array.isArray(unassignedRes.value?.data) ? unassignedRes.value.data : [];
         }
 
         state.dosen.loaded = true;
@@ -1516,10 +1520,21 @@ document.addEventListener('click', async (event) => {
         return;
     }
 
+function resetMasterAdminForm() {
+    state.masterAdmin.form = { name: '', email: '', nip: '' };
+}
+
+function dismissActiveModal() {
+    if (state.modal?.type === 'madmin-add') {
+        resetMasterAdminForm();
+    }
+    state.modal = state.modal?.returnModal || null;
+    state.teamManage.selectedStudentId = '';
+    state.teamManage.selectedRoleId = '';
+}
+
     if (rawTarget.dataset?.modalBackdrop === 'true') {
-        state.modal = null;
-        state.teamManage.selectedStudentId = '';
-        state.teamManage.selectedRoleId = '';
+        dismissActiveModal();
         renderApp();
         return;
     }
@@ -2125,6 +2140,9 @@ document.addEventListener('click', async (event) => {
                 break;
             }
             if (tab === 'master-admin') {
+                if (state.masterAdmin.mobileSubpage === 'add') {
+                    resetMasterAdminForm();
+                }
                 state.masterAdmin.mobileSubpage = null;
                 state.masterAdmin.revokeTarget = null;
                 renderApp();
@@ -2222,6 +2240,7 @@ document.addEventListener('click', async (event) => {
 
         // --- Master Admin Actions ---
         case 'madmin-open-add':
+            resetMasterAdminForm();
             if (window.innerWidth < 640) {
                 state.masterAdmin.mobileSubpage = 'add';
             } else {
@@ -2231,6 +2250,7 @@ document.addEventListener('click', async (event) => {
             break;
 
         case 'madmin-mobile-cancel-subpage':
+            resetMasterAdminForm();
             state.masterAdmin.mobileSubpage = null;
             state.masterAdmin.revokeTarget = null;
             renderApp();
@@ -2994,9 +3014,7 @@ document.addEventListener('click', async (event) => {
 
         case 'close-modal': {
             const nextTab = actionEl.dataset.nextTab;
-            state.modal = null;
-            state.teamManage.selectedStudentId = '';
-            state.teamManage.selectedRoleId = '';
+            dismissActiveModal();
             renderApp();
             if (nextTab) {
                 await navigateToTab(nextTab);
@@ -3009,9 +3027,7 @@ document.addEventListener('click', async (event) => {
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
         if (state.modal) {
-            state.modal = null;
-            state.teamManage.selectedStudentId = '';
-            state.teamManage.selectedRoleId = '';
+            dismissActiveModal();
             renderApp();
         } else if (state.profileDropdownOpen || state.profiling.openRoleDropdown || state.complaint.dropdownOpen) {
             state.profileDropdownOpen = false;
@@ -3149,6 +3165,7 @@ async function executeSendComplaint() {
 }
 
 async function executeSaveAsprakProject() {
+    const returnModal = state.modal?.type === 'green-project-edit' ? { ...state.modal } : null;
     const { team_id, project_name, project_owner_name, project_associate } = state.asprak.projectForm;
     const missing = [];
     if (!team_id) missing.push('Pilih kelompok bimbingan terlebih dahulu.');
@@ -3163,6 +3180,7 @@ async function executeSaveAsprakProject() {
             subtitle: 'Mohon lengkapi nama proyek, Project Owner, dan mitra proyek terlebih dahulu.',
             details: missing,
             buttonLabel: 'Oke',
+            returnModal,
         };
         renderApp();
         return;
@@ -3183,6 +3201,7 @@ async function executeSaveAsprakProject() {
 
         state.modal = {
             type: 'green-alert',
+            variant: 'success',
             title: 'Detail Proyek Tersimpan!',
             subtitle: `Metadata proyek untuk Kelompok ${team_id} berhasil disimpan.`,
             buttonLabel: 'Oke',
@@ -3193,6 +3212,7 @@ async function executeSaveAsprakProject() {
             title: 'Gagal Menyimpan Proyek',
             subtitle: formatApiError(error, 'Terjadi kendala saat menyimpan detail proyek.'),
             buttonLabel: 'Oke',
+            returnModal,
         };
     } finally {
         state.asprak.projectSubmitting = false;
@@ -3228,10 +3248,11 @@ async function executeMasterAdminAddLecturer() {
             nip: nip || null,
             role: 'lecturer',
         });
-        state.masterAdmin.form = { name: '', email: '', nip: '' };
+        resetMasterAdminForm();
         state.masterAdmin.mobileSubpage = null;
         state.modal = {
             type: 'green-alert',
+            variant: 'success',
             title: 'Dosen Admin Berhasil Ditambahkan',
             subtitle: `${name} (${email}) kini terdaftar sebagai Dosen Pengampu / Admin.`,
             buttonLabel: 'Oke',
@@ -3260,6 +3281,7 @@ async function executeMasterAdminRevoke(userId) {
         state.masterAdmin.revokeTarget = null;
         state.modal = {
             type: 'green-alert',
+            variant: 'success',
             title: 'Hak Akses Dicabut',
             subtitle: 'Akun dosen berhasil dihapus dari daftar akses admin.',
             buttonLabel: 'Oke',
@@ -3567,6 +3589,7 @@ async function executeStaffReviewComplaint(scope, complaintId) {
 }
 
 async function executeSaveGreenProject(scope) {
+    const returnModal = state.modal?.type === 'green-project-edit' ? { ...state.modal } : null;
     const isDosen = scope === 'dosen';
     const form = isDosen ? state.dosen.projectForm : state.practitioner.projectForm;
     const { team_id, project_name, project_owner_name, project_associate } = form;
@@ -3584,6 +3607,7 @@ async function executeSaveGreenProject(scope) {
             subtitle: 'Mohon lengkapi nama proyek, Project Owner, dan mitra proyek terlebih dahulu.',
             details: missing,
             buttonLabel: 'Oke',
+            returnModal,
         };
         renderApp();
         return;
@@ -3611,6 +3635,7 @@ async function executeSaveGreenProject(scope) {
         }
         state.modal = {
             type: 'green-alert',
+            variant: 'success',
             title: 'Detail Proyek Tersimpan!',
             subtitle: `Metadata proyek untuk Kelompok ${team_id} berhasil diperbarui.`,
             buttonLabel: 'Oke',
@@ -3621,6 +3646,7 @@ async function executeSaveGreenProject(scope) {
             title: 'Gagal Menyimpan Proyek',
             subtitle: formatApiError(error, 'Tidak dapat menyimpan detail proyek.'),
             buttonLabel: 'Oke',
+            returnModal,
         };
     } finally {
         if (isDosen) {
@@ -3690,6 +3716,8 @@ function pickDosenCalendarDay(iso) {
     if (!cm.startIso || (cm.startIso && cm.endIso)) {
         cm.startIso = iso;
         cm.endIso = '';
+    } else if (iso === cm.startIso) {
+        cm.endIso = '';
     } else if (iso < cm.startIso) {
         cm.endIso = cm.startIso;
         cm.startIso = iso;
@@ -3702,13 +3730,28 @@ function pickDosenCalendarDay(iso) {
 async function executeSaveDosenCalendar() {
     const cm = state.dosen.calendarModal;
     if (!cm || !cm.startIso) return;
+
+    const returnModal = state.modal?.type === 'dosen-calendar' ? { ...state.modal } : null;
+
+    if (cm.kind === 'registration' && (!cm.endIso || cm.endIso <= cm.startIso)) {
+        state.modal = {
+            type: 'green-alert',
+            title: 'Rentang Jadwal Belum Lengkap',
+            subtitle: 'Pilih tanggal mulai dan tanggal selesai yang berbeda pada kalender untuk menentukan periode pendaftaran.',
+            buttonLabel: 'Oke',
+            returnModal,
+        };
+        renderApp();
+        return;
+    }
+
     cm.saving = true;
     renderApp();
 
     try {
         let res;
         if (cm.kind === 'registration') {
-            const end = cm.endIso || cm.startIso;
+            const end = cm.endIso;
             const formatted = formatIndoDateRange(cm.startIso, end);
             res = await updateSettings({
                 registration_timeline: formatted,
@@ -3732,11 +3775,13 @@ async function executeSaveDosenCalendar() {
         state.modal = null;
         renderApp();
     } catch (error) {
+        cm.saving = false;
         state.modal = {
             type: 'green-alert',
             title: 'Gagal Menyimpan Jadwal',
             subtitle: formatApiError(error, 'Tidak dapat memperbarui jadwal.'),
             buttonLabel: 'Oke',
+            returnModal,
         };
         renderApp();
     }
@@ -3750,6 +3795,7 @@ async function executeDosenLockAll(shouldLock) {
         await loadDosenData(true);
         state.modal = {
             type: 'green-alert',
+            variant: 'success',
             title: shouldLock ? 'Semua Data Mahasiswa Dikunci' : 'Kunci Data Mahasiswa Dibuka',
             subtitle: res?.message || 'Status kunci evaluasi mahasiswa diperbarui.',
             buttonLabel: 'Oke',
@@ -3774,10 +3820,25 @@ async function executeDosenAutoGroup() {
         const res = await autoGroupTeams();
         state.dosen.mobileSubpage = null;
         await loadDosenData(true);
+
+        const remainingStudents = Array.isArray(res?.data?.remaining_students) ? res.data.remaining_students : [];
+        const details = [];
+        if (remainingStudents.length > 0) {
+            const labels = remainingStudents.map((s) => {
+                const roleCode = s.final_role?.code ? String(s.final_role.code).toUpperCase() : '-';
+                return `${s.name || s.email || 'Mahasiswa'}${s.nim ? ` (${s.nim})` : ''} [${roleCode}]`;
+            });
+            details.push(`Mahasiswa belum mendapat tim (${remainingStudents.length}): ${labels.join(', ')}.`);
+            details.push('Anda dapat memasukkan mahasiswa sisa ke tim yang ada atau membuat Tim Custom di tab Hasil Pengacakan.');
+        }
+        details.push('Tim baru belum memiliki Asisten Praktikum. Tetapkan pembimbing pada tab Hasil Pengacakan.');
+
         state.modal = {
             type: 'green-alert',
+            variant: 'success',
             title: 'Pengacakan Tim Berhasil!',
             subtitle: res?.message || 'Tim PAD otomatis telah dibentuk.',
+            details,
             buttonLabel: 'Oke',
         };
     } catch (error) {

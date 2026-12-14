@@ -223,6 +223,22 @@ class UserController extends Controller
 
             $inputList = (array) $request->input($listKey);
 
+            $actor = $request->user() ?? $request->user('sanctum');
+            $actorRole = $actor
+                ? UserRole::normalize($actor->user_role instanceof UserRole ? $actor->user_role->value : (string) $actor->user_role)
+                : null;
+
+            foreach ($inputList as $item) {
+                $itemRoleRaw = (string) ($item['user_role'] ?? $item['role'] ?? 'student');
+                $itemRoleNorm = UserRole::normalize($itemRoleRaw);
+                if ($itemRoleNorm === UserRole::Admin->value && $actorRole !== UserRole::Admin->value) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Akses ditolak. Hanya Master Admin yang dapat menambahkan akun Master Admin.',
+                    ], 403);
+                }
+            }
+
             // Check duplicate emails within payload and against existing users
             $normalizedEmails = [];
             foreach ($inputList as $item) {
@@ -303,6 +319,17 @@ class UserController extends Controller
         $rawRole = (string) ($request->input('user_role') ?? $request->input('role') ?? 'student');
         if (empty($rawRole)) {
             $rawRole = 'student';
+        }
+
+        $actor = $request->user() ?? $request->user('sanctum');
+        $actorRole = $actor
+            ? UserRole::normalize($actor->user_role instanceof UserRole ? $actor->user_role->value : (string) $actor->user_role)
+            : null;
+        if (UserRole::normalize($rawRole) === UserRole::Admin->value && $actorRole !== UserRole::Admin->value) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Akses ditolak. Hanya Master Admin yang dapat menambahkan akun Master Admin.',
+            ], 403);
         }
 
         $user = DB::transaction(function () use ($request, $rawRole) {

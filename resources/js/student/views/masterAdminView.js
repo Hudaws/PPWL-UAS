@@ -172,11 +172,20 @@ export function renderMasterAdminView(state) {
             const isSelf = Number(u.id) === currentUserId;
             const nipText = u.nip || '-';
             const nameText = u.name || u.email || 'Dosen Pengampu';
+            const emailText = u.email || '-';
+            const isAdminRole = String(u.user_role || '').toLowerCase() === 'admin';
+            const roleBadgeHtml = isAdminRole
+                ? '<span class="inline-block text-[10.5px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#E6F5EA] border border-[#8DD99D] text-[#308242]">Master Admin</span>'
+                : '<span class="inline-block text-[10.5px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] border border-[#CBD5E1] text-[#486284]">Dosen Pengampu</span>';
             return `
                 <div class="bg-white border border-[#B7E1C1] rounded-[10px] p-4 space-y-3 shadow-[0_2px_8px_rgba(48,130,66,0.04)]">
                     <div class="space-y-1">
-                        <p class="text-[14px] font-bold text-[#181C1F] leading-snug break-words">${escapeHtml(nameText)}</p>
-                        <p class="text-[12.5px] font-medium text-[#5F7693] tabular-nums">NIP ${escapeHtml(nipText)}</p>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-[14px] font-bold text-[#181C1F] leading-snug break-words">${escapeHtml(nameText)}</p>
+                            ${roleBadgeHtml}
+                        </div>
+                        <p class="text-[12.5px] font-medium text-[#5F7693] break-all">${escapeHtml(emailText)}</p>
+                        <p class="text-[12px] font-medium text-[#5F7693] tabular-nums">NIP ${escapeHtml(nipText)}</p>
                     </div>
                     ${isSelf
                         ? `<div class="w-full min-h-[40px] rounded-[8px] bg-[#F3FBF5] border border-[#C5E9CD] text-[12px] font-semibold text-[#5F7693] flex items-center justify-center">Akun Anda (Aktif)</div>`
@@ -272,23 +281,28 @@ function renderDesktopMasterAdmin(state, rows, currentUserId) {
             const isSelf = Number(u.id) === currentUserId;
             const rowBg = idx % 2 === 0 ? 'bg-white' : 'bg-[#EFF9F1]';
             const nipText = u.nip || '-';
-            const nameText = u.name || u.email || 'Dosen Pengampu';
-            const roleTag = u.user_role === 'admin'
-                ? '<span class="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#E6F5EA] text-[#308242]">Master Admin</span>'
-                : '';
+            const nameText = u.name || '-';
+            const emailText = u.email || '-';
+            const isAdminRole = String(u.user_role || '').toLowerCase() === 'admin';
+            const roleTag = isAdminRole
+                ? '<span class="inline-block text-[10.5px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#E6F5EA] border border-[#8DD99D] text-[#308242] whitespace-nowrap">Master Admin</span>'
+                : '<span class="inline-block text-[10.5px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] border border-[#CBD5E1] text-[#486284] whitespace-nowrap">Dosen Pengampu</span>';
 
             return `
                 <tr class="${rowBg} border-b border-[#D7EFE0] last:border-b-0 hover:bg-[#E2F5E6]/75 transition">
-                    <td class="py-3 px-5 text-[13px] font-medium text-[#30373E] tabular-nums whitespace-nowrap">
+                    <td class="py-3 px-4 text-[13px] font-medium text-[#30373E] tabular-nums whitespace-nowrap">
                         ${escapeHtml(nipText)}
                     </td>
-                    <td class="py-3 px-5 text-[13px] font-medium text-[#181C1F] text-center">
-                        <div class="inline-flex flex-wrap items-center justify-center gap-1">
-                            <span>${escapeHtml(nameText)}</span>
-                            ${roleTag}
-                        </div>
+                    <td class="py-3 px-4 text-[13px] font-medium text-[#181C1F]">
+                        ${escapeHtml(nameText)}
                     </td>
-                    <td class="py-2.5 px-5 text-center w-[96px]">
+                    <td class="py-3 px-4 text-[12.5px] text-[#334155]">
+                        ${escapeHtml(emailText)}
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        ${roleTag}
+                    </td>
+                    <td class="py-2.5 px-4 text-center w-[90px]">
                         ${isSelf
                             ? `<span class="text-[11px] font-semibold text-[#94A3B8]">Anda</span>`
                             : `
@@ -296,10 +310,10 @@ function renderDesktopMasterAdmin(state, rows, currentUserId) {
                                     type="button"
                                     data-action="madmin-confirm-revoke"
                                     data-user-id="${u.id}"
-                                    data-user-name="${escapeHtml(nameText)}"
+                                    data-user-name="${escapeHtml(u.name || emailText)}"
                                     data-user-nip="${escapeHtml(nipText)}"
                                     title="Cabut Hak Akses"
-                                    aria-label="Cabut Hak Akses ${escapeHtml(nameText)}"
+                                    aria-label="Cabut Hak Akses ${escapeHtml(u.name || emailText)}"
                                     class="inline-flex items-center justify-center w-9 h-9 rounded-[5px] bg-[#E8F6EC] hover:bg-[#C5E9CD] border border-[#8DD99D] text-[#308242] transition cursor-pointer"
                                 >
                                     ${uiIcons.trash('w-4 h-4 text-[#308242]')}
@@ -312,14 +326,12 @@ function renderDesktopMasterAdmin(state, rows, currentUserId) {
         }).join('')
         : `
             <tr class="bg-white">
-                <td class="py-4 px-5 text-[13px] text-[#64748B]">-</td>
-                <td class="py-4 px-5 text-[13px] text-[#64748B] text-center">Belum ada data Dosen Pengampu terdaftar.</td>
-                <td class="py-4 px-5 text-center text-[13px] text-[#64748B]">-</td>
+                <td colspan="5" class="py-6 px-5 text-[13px] text-[#64748B] text-center">Belum ada data Dosen Pengampu terdaftar.</td>
             </tr>
         `;
 
     return `
-        <div class="w-full max-w-[780px] mx-auto space-y-5 relative z-10">
+        <div class="w-full max-w-[920px] mx-auto space-y-5 relative z-10">
             <div class="bg-white border-[1.5px] border-[#308242] rounded-[4px] py-4 px-5 text-center shadow-[0_2px_10px_rgba(48,130,66,0.05)]">
                 <h1 class="text-[28px] font-semibold text-[#486284] tracking-tight">
                     Selamat Datang
@@ -344,13 +356,15 @@ function renderDesktopMasterAdmin(state, rows, currentUserId) {
                 </div>
 
                 <div class="border border-[#8DD99D] rounded-[4px] overflow-hidden">
-                    <div class="max-h-[340px] overflow-y-auto sipad-scroll-green">
+                    <div class="max-h-[340px] overflow-auto sipad-scroll-green">
                         <table class="w-full text-left border-collapse">
                             <thead class="sticky top-0 z-10 bg-[#AEE2BA] text-[#143D20] text-[12.5px] font-bold">
                                 <tr>
-                                    <th class="py-2.5 px-5 w-[190px]">NIP</th>
-                                    <th class="py-2.5 px-5 text-center">Nama</th>
-                                    <th class="py-2.5 px-5 text-center w-[96px]">Aksi</th>
+                                    <th class="py-2.5 px-4 w-[170px]">NIP</th>
+                                    <th class="py-2.5 px-4">Nama</th>
+                                    <th class="py-2.5 px-4">Email</th>
+                                    <th class="py-2.5 px-4 text-center w-[140px]">Peran</th>
+                                    <th class="py-2.5 px-4 text-center w-[90px]">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
