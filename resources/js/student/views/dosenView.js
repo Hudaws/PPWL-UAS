@@ -55,11 +55,11 @@ function countRoleQuotaTables(evaluations = []) {
 }
 
 function renderRoleResultCard(group, quota, isExpanded) {
-    const quotaCount = Math.max(1, quota);
+    const quotaCount = Math.max(0, Number(quota || 0));
     const bodyRows = group.rows.length > 0
         ? group.rows.map((r, idx) => {
             const rank = idx + 1;
-            const inQuota = rank <= quotaCount;
+            const inQuota = quotaCount > 0 && rank <= quotaCount;
             return `
                 <tr class="border-b border-[#E2F3E7] last:border-b-0 ${idx % 2 === 0 ? 'bg-white' : 'bg-[#F8FCFA]'}">
                     <td class="py-2 px-3 text-[11.5px] text-[#64748B] w-[42px] tabular-nums">${rank}</td>
@@ -92,7 +92,7 @@ function renderRoleResultCard(group, quota, isExpanded) {
     const mobileCards = group.rows.length > 0
         ? group.rows.map((r, idx) => {
             const rank = idx + 1;
-            const inQuota = rank <= quotaCount;
+            const inQuota = quotaCount > 0 && rank <= quotaCount;
             return `
                 <div class="bg-[#EAF6EC] border border-[#B7E1C1] rounded-[8px] p-3 space-y-1.5">
                     <p class="text-[13px] font-bold text-[#181C1F]">${escapeHtml(r.name)} <span class="font-normal text-[#5F7693] text-[11.5px]">(${escapeHtml(r.nim)})</span></p>
@@ -121,10 +121,10 @@ function renderRoleResultCard(group, quota, isExpanded) {
             >
                 <div>
                     <h3 class="text-[14px] font-bold text-[#486284]">${escapeHtml(group.title)}</h3>
-                    <p class="text-[11px] text-[#64748B]">Kuota: ${group.rows.length > 0 ? Math.min(group.rows.length, quotaCount) : quotaCount} (${group.rows.length} Terdata)</p>
+                    <p class="text-[11px] text-[#64748B]">Kuota: ${quotaCount} (${group.rows.length} Terdata)</p>
                 </div>
                 <span class="bg-[#C5E9CD] text-[#14532D] font-bold text-[11px] px-2.5 py-1 rounded-[4px] shrink-0">
-                    ${group.rows.length} Kuota
+                    ${quotaCount} Kuota
                 </span>
             </button>
 
@@ -164,12 +164,17 @@ function renderMobileCalendarPage(state) {
     const hasExisting = Boolean(cm.initialHadValue);
     const title = hasExisting ? 'Ubah Jadwal' : 'Tambah Jadwal';
     const subtitle = isRange
-        ? (cm.startIso
+        ? (cm.startIso && cm.endIso
             ? `Rentang jadwal: ${formatShortRangeHeader(cm.startIso, cm.endIso)}`
-            : 'Pilih tanggal mulai dan tanggal selesai pada kalender.')
+            : cm.startIso
+                ? `Tanggal mulai: ${formatIsoToIndoDate(cm.startIso)} — pilih tanggal selesai.`
+                : 'Pilih tanggal mulai dan tanggal selesai pada kalender.')
         : (cm.startIso
             ? `Tanggal rilis: ${formatIsoToIndoDate(cm.startIso)}`
             : 'Pilih tanggal rilis tim PAD pada kalender.');
+    const canSave = isRange
+        ? Boolean(cm.startIso && cm.endIso && cm.endIso > cm.startIso)
+        : Boolean(cm.startIso);
 
     const firstDayOfMonth = new Date(year, month, 1);
     const jsDay = firstDayOfMonth.getDay();
@@ -247,7 +252,7 @@ function renderMobileCalendarPage(state) {
                 <button
                     type="button"
                     data-action="dosen-calendar-save"
-                    ${!cm.startIso || cm.saving ? 'disabled' : ''}
+                    ${!canSave || cm.saving ? 'disabled' : ''}
                     class="w-full min-h-[44px] bg-[#308242] text-white font-semibold text-[14px] rounded-[8px] shadow-xs cursor-pointer disabled:opacity-55"
                 >
                     ${cm.saving ? 'Menyimpan...' : (hasExisting ? 'Simpan Perubahan' : 'Simpan Jadwal')}
@@ -260,14 +265,40 @@ function renderMobileCalendarPage(state) {
 function renderMobileConfirmSubpage(kind, state) {
     const busy = state.dosen.busyAction === 'autogroup' || state.dosen.busyAction === 'bypass';
     if (kind === 'confirm-autogroup') {
+        const teams = Array.isArray(state.dosen.teams) ? state.dosen.teams : [];
+        const complaints = Array.isArray(state.dosen.complaints) ? state.dosen.complaints : [];
+        const existingRegularTeams = teams.filter((t) => t.team_type === 'internal' && !t.is_custom && !t.is_locked);
+        const existingIds = new Set(existingRegularTeams.map((t) => Number(t.id)));
+        const projectsCount = existingRegularTeams.filter((t) => Boolean(t.project)).length;
+        const supervisorsCount = existingRegularTeams.filter((t) => Boolean(t.supervisor)).length;
+        const complaintsCount = complaints.filter((c) => existingIds.has(Number(c.team_id))).length;
+        const blocked = projectsCount > 0 || complaintsCount > 0;
+
+        const mobileWarningHtml = blocked
+            ? `
+                <div class="bg-rose-50 border border-rose-300 rounded-[8px] px-3.5 py-2.5 text-[12px] text-rose-800 space-y-1">
+                    <p class="font-bold">Pengacakan ulang tidak diizinkan!</p>
+                    <p>Terdapat ${existingRegularTeams.length} tim reguler lama yang sudah memiliki ${projectsCount} data proyek dan ${complaintsCount} tiket pengaduan. Hapus atau arsipkan data terkait terlebih dahulu agar tidak hilang.</p>
+                </div>
+            `
+            : existingRegularTeams.length > 0
+                ? `
+                    <div class="bg-amber-50 border border-amber-300 rounded-[8px] px-3.5 py-2.5 text-[12px] text-amber-900 space-y-1">
+                        <p class="font-bold">Peringatan Pengacakan Ulang</p>
+                        <p>Menjalankan pengacakan ulang akan mengganti ${existingRegularTeams.length} tim reguler lama${supervisorsCount > 0 ? ` dan menghapus penugasan ${supervisorsCount} Asisten Praktikum` : ''}.</p>
+                    </div>
+                `
+                : '';
+
         return `
             <div class="sm:hidden w-full max-w-[440px] mx-auto pt-4 relative z-10 pb-6">
                 <div class="bg-white border border-[#8DD99D] rounded-[12px] p-5 space-y-4 shadow-[0_3px_14px_rgba(48,130,66,0.06)]">
                     <h1 class="text-[22px] font-bold text-[#486284] leading-snug">Konfirmasi Pengacakan Tim</h1>
                     <p class="text-[13.5px] text-[#5F7693]">Apakah Anda yakin ingin melakukan pengacakan tim?</p>
+                    ${mobileWarningHtml}
                     <div class="space-y-2.5 pt-1">
-                        <button type="button" data-action="mobile-back" class="w-full min-h-[44px] border border-[#308242] text-[#308242] font-semibold text-[14px] rounded-[8px] cursor-pointer">Tidak</button>
-                        <button type="button" data-action="dosen-confirm-autogroup" ${busy ? 'disabled' : ''} class="w-full min-h-[44px] bg-[#308242] text-white font-semibold text-[14px] rounded-[8px] cursor-pointer disabled:opacity-60">
+                        <button type="button" data-action="mobile-back" class="w-full min-h-[44px] border border-[#308242] text-[#308242] font-semibold text-[14px] rounded-[8px] cursor-pointer">${blocked ? 'Tutup' : 'Tidak'}</button>
+                        <button type="button" data-action="dosen-confirm-autogroup" ${busy || blocked ? 'disabled' : ''} class="w-full min-h-[44px] bg-[#308242] text-white font-semibold text-[14px] rounded-[8px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                             ${busy ? 'Memproses...' : 'Iya'}
                         </button>
                     </div>
@@ -715,14 +746,18 @@ function renderUserTab(state) {
     const fromNum = total === 0 ? 0 : (currentPage - 1) * perPage + 1;
     const toNum = total === 0 ? 0 : Math.min(total, fromNum + users.length - 1);
 
+    const isMasterAdminViewer = String(state.user?.user_role || '').toLowerCase() === 'admin';
+
     const roleSelectOptions = (selected) => {
         const opts = [
             { value: 'practitioner', label: 'Praktisi' },
             { value: 'assistant', label: 'Asprak' },
             { value: 'student', label: 'Mahasiswa' },
             { value: 'lecturer', label: 'Dosen' },
-            { value: 'admin', label: 'Admin' },
         ];
+        if (isMasterAdminViewer) {
+            opts.push({ value: 'admin', label: 'Admin' });
+        }
         return opts.map((o) => `<option value="${o.value}" ${selected === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
     };
 
@@ -732,6 +767,7 @@ function renderUserTab(state) {
                 ? `${u.name || '-'} (${u.student_profile.nim})`
                 : (u.name || u.nip || '-');
 
+            const isProtectedAdmin = !isMasterAdminViewer && String(u.user_role || '').toLowerCase() === 'admin';
             const userStatus = resolveUserManagementStatus(u, isRole2Req);
             const badgeTone = USER_STATUS_BADGE_CLASSES[userStatus.key] || USER_STATUS_BADGE_CLASSES.not_submitted;
             const statusBadge = `<span class="${badgeTone} font-bold text-[10.5px] px-2.5 py-0.5 rounded-[4px]">${userStatus.label}</span>`;
@@ -741,15 +777,25 @@ function renderUserTab(state) {
                     <td class="py-2.5 px-3 text-[11.5px] text-[#334155]">${escapeHtml(u.email)}</td>
                     <td class="py-2.5 px-3 text-[12px] font-medium text-[#1E293B]">${escapeHtml(nameOrNim)}</td>
                     <td class="py-2 px-3">
-                        <select data-action="dosen-inline-role" data-user-id="${u.id}" class="h-[32px] px-2 border border-[#72C384] rounded-[4px] bg-white text-[11.5px] font-medium text-[#1E293B] focus:outline-none focus:border-[#308242]">
-                            ${roleSelectOptions(u.user_role)}
-                        </select>
+                        ${isProtectedAdmin
+                            ? '<span class="inline-block px-2.5 py-1 rounded-[4px] bg-[#E6F5EA] border border-[#8DD99D] text-[11px] font-bold text-[#308242]">Master Admin</span>'
+                            : `
+                                <select data-action="dosen-inline-role" data-user-id="${u.id}" class="h-[32px] px-2 border border-[#72C384] rounded-[4px] bg-white text-[11.5px] font-medium text-[#1E293B] focus:outline-none focus:border-[#308242]">
+                                    ${roleSelectOptions(u.user_role)}
+                                </select>
+                            `
+                        }
                     </td>
                     <td class="py-2.5 px-3 text-center whitespace-nowrap">${statusBadge}</td>
                     <td class="py-2 px-3 text-center w-[64px]">
-                        <button type="button" data-action="dosen-delete-user" data-user-id="${u.id}" data-user-email="${escapeHtml(u.email)}" title="Hapus User" class="w-8 h-8 rounded-[4px] bg-[#E8F6EC] hover:bg-rose-100 text-[#308242] hover:text-rose-700 inline-flex items-center justify-center transition cursor-pointer">
-                            ${uiIcons.trash('w-4 h-4')}
-                        </button>
+                        ${isProtectedAdmin
+                            ? '<span class="text-[11px] font-semibold text-[#94A3B8]">-</span>'
+                            : `
+                                <button type="button" data-action="dosen-delete-user" data-user-id="${u.id}" data-user-email="${escapeHtml(u.email)}" title="Hapus User" class="w-8 h-8 rounded-[4px] bg-[#E8F6EC] hover:bg-rose-100 text-[#308242] hover:text-rose-700 inline-flex items-center justify-center transition cursor-pointer">
+                                    ${uiIcons.trash('w-4 h-4')}
+                                </button>
+                            `
+                        }
                     </td>
                 </tr>
             `;
@@ -764,6 +810,7 @@ function renderUserTab(state) {
 
     const mobileUserCards = users.length > 0
         ? users.map((u) => {
+            const isProtectedAdmin = !isMasterAdminViewer && String(u.user_role || '').toLowerCase() === 'admin';
             const statusText = resolveUserManagementStatus(u, isRole2Req).label;
             return `
                 <div class="bg-[#EAF6EC] rounded-[10px] p-4 space-y-2.5">
@@ -773,14 +820,24 @@ function renderUserTab(state) {
                     </div>
                     <div class="space-y-1">
                         <p class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F7693]">PERAN AKSES</p>
-                        <select data-action="dosen-inline-role" data-user-id="${u.id}" class="w-full min-h-[40px] px-3 border border-[#72C384] rounded-[8px] bg-white text-[13.5px] font-medium text-[#1E293B]">
-                            ${roleSelectOptions(u.user_role)}
-                        </select>
+                        ${isProtectedAdmin
+                            ? '<span class="inline-block px-3 py-1.5 rounded-[6px] bg-white border border-[#8DD99D] text-[12px] font-bold text-[#308242]">Master Admin</span>'
+                            : `
+                                <select data-action="dosen-inline-role" data-user-id="${u.id}" class="w-full min-h-[40px] px-3 border border-[#72C384] rounded-[8px] bg-white text-[13.5px] font-medium text-[#1E293B]">
+                                    ${roleSelectOptions(u.user_role)}
+                                </select>
+                            `
+                        }
                     </div>
                     <p class="text-[11.5px] font-semibold text-[#5F7693]">STATUS DATA: <span class="text-[#181C1F]">${statusText}</span></p>
-                    <button type="button" data-action="dosen-delete-user" data-user-id="${u.id}" data-user-email="${escapeHtml(u.email)}" class="w-full min-h-[40px] rounded-[8px] bg-white border border-[#308242] text-[#308242] font-semibold text-[13px] cursor-pointer">
-                        Hapus
-                    </button>
+                    ${isProtectedAdmin
+                        ? ''
+                        : `
+                            <button type="button" data-action="dosen-delete-user" data-user-id="${u.id}" data-user-email="${escapeHtml(u.email)}" class="w-full min-h-[40px] rounded-[8px] bg-white border border-[#308242] text-[#308242] font-semibold text-[13px] cursor-pointer">
+                                Hapus
+                            </button>
+                        `
+                    }
                 </div>
             `;
         }).join('')
@@ -1712,6 +1769,7 @@ export function renderDosenView(state) {
             projectSubmitting: d.projectSubmitting,
             complaints: d.complaints,
             assistants: d.assistants,
+            unassignedStudents: d.unassignedStudents || [],
             assignModal: d.assignModal,
         });
     }

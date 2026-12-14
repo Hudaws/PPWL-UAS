@@ -1208,6 +1208,7 @@ export function renderGreenTeamResults({
     projectSubmitting = false,
     complaints = [],
     assistants = [],
+    unassignedStudents = [],
     assignModal = {},
 }) {
     if (loading && !loaded) {
@@ -1220,6 +1221,8 @@ export function renderGreenTeamResults({
     }
 
     const allTeams = Array.isArray(teams) ? teams : [];
+    const regularUnassigned = (Array.isArray(unassignedStudents) ? unassignedStudents : []).filter((s) => !s.is_bypass);
+    const hasTeams = allTeams.length > 0;
     const perPage = 12;
     const total = allTeams.length;
     const lastPage = Math.max(1, Math.ceil(total / perPage));
@@ -1229,9 +1232,49 @@ export function renderGreenTeamResults({
     const fromNum = total === 0 ? 0 : startIdx + 1;
     const toNum = total === 0 ? 0 : Math.min(total, startIdx + pageRows.length);
 
+    const unassignedBannerHtml = scope === 'dosen' && hasTeams && regularUnassigned.length > 0
+        ? `
+            <div class="bg-amber-50 border border-amber-300 rounded-[6px] p-4 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-[13px] font-bold text-amber-900">
+                        Mahasiswa Belum Mendapat Tim (${regularUnassigned.length})
+                    </p>
+                    <span class="text-[11px] font-medium text-amber-800">
+                        Komposisi role tidak seimbang untuk 1 tim utuh
+                    </span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    ${regularUnassigned.map((s) => `
+                        <span class="inline-flex items-center gap-1.5 bg-white border border-amber-300 rounded-[4px] px-2.5 py-1 text-[11.5px] text-[#1E293B]">
+                            <span class="font-semibold">${escapeHtml(s.name || s.email || 'Mahasiswa')}</span>
+                            ${s.nim ? `<span class="text-[#64748B] tabular-nums">(${escapeHtml(s.nim)})</span>` : ''}
+                            <span class="font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded text-[10px]">${escapeHtml(s.effective_role_code || '-')}</span>
+                        </span>
+                    `).join('')}
+                </div>
+                <p class="text-[11.5px] text-amber-800">
+                    Tambahkan mahasiswa di atas ke salah satu kelompok melalui tombol Detail atau buat kelompok baru lewat "+ Buat Tim Custom".
+                </p>
+            </div>
+        `
+        : '';
+
     const desktopRows = pageRows.length > 0
         ? pageRows.map((t, idx) => {
+            const hasSupervisor = Boolean(t.supervisor);
             const asprakName = t.supervisor?.name || t.supervisor?.email || '-';
+            const asprakCellHtml = canAssignAsprak && !hasSupervisor
+                ? `
+                    <button
+                        type="button"
+                        data-action="dosen-open-assign-from-team"
+                        data-team-id="${t.id}"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 text-[11px] font-semibold transition cursor-pointer"
+                    >
+                        <span>Belum ditetapkan</span>
+                    </button>
+                `
+                : escapeHtml(asprakName);
             const projectName = t.project?.project_name || t.name || '-';
             const poName = t.project?.owner_display_name || t.project?.owner?.name || '-';
             const memberCount = Number(t.members_count ?? t.members?.length ?? 0);
@@ -1248,7 +1291,7 @@ export function renderGreenTeamResults({
                         <span class="ml-1 text-[10.5px] text-[#5F7693]">(${memberCount} Mhs)</span>
                         ${customBadge}${incompleteBadge}
                     </td>
-                    <td class="py-2.5 px-3 text-[12px] text-[#334155]">${escapeHtml(asprakName)}</td>
+                    <td class="py-2.5 px-3 text-[12px] text-[#334155]">${asprakCellHtml}</td>
                     <td class="py-2.5 px-3 text-[12px] text-[#1E293B] font-medium">${escapeHtml(projectName)}</td>
                     <td class="py-2.5 px-3 text-[12px] text-[#475569]">${escapeHtml(poName)}</td>
                     <td class="py-2 px-3 text-center whitespace-nowrap">
@@ -1299,6 +1342,8 @@ export function renderGreenTeamResults({
                         </button>
                     ` : ''}
                 </div>
+
+                ${unassignedBannerHtml}
 
                 <div class="border border-[#B7E1C1] rounded-[4px] overflow-x-auto">
                     <table class="w-full text-left border-collapse">
@@ -1588,7 +1633,7 @@ export function renderGreenTeamResults({
     } else {
         const mobileTeamCards = pageRows.length > 0
             ? pageRows.map((t) => {
-                const asprakName = t.supervisor?.name || t.supervisor?.email || '-';
+                const asprakName = t.supervisor?.name || t.supervisor?.email || (canAssignAsprak ? 'Belum ditetapkan' : '-');
                 const projectName = t.project?.project_name || t.name || '-';
                 const poName = t.project?.owner_display_name || t.project?.owner?.name || '-';
                 const memberCount = Number(t.members_count ?? t.members?.length ?? 0);
@@ -1655,6 +1700,7 @@ export function renderGreenTeamResults({
                 </div>
 
                 <div class="space-y-3">
+                    ${unassignedBannerHtml}
                     ${mobileTeamCards}
                 </div>
 

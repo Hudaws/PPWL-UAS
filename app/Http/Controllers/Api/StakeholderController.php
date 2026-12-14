@@ -191,6 +191,26 @@ class StakeholderController extends Controller
 
         $oldRole = $user->user_role instanceof UserRole ? $user->user_role->value : (string) $user->user_role;
 
+        $actor = $request->user() ?? $request->user('sanctum');
+        $actorRole = $actor
+            ? UserRole::normalize($actor->user_role instanceof UserRole ? $actor->user_role->value : (string) $actor->user_role)
+            : null;
+        $targetCurrentRole = UserRole::normalize($oldRole);
+
+        if ($normalizedRole === UserRole::Admin->value && $actorRole !== UserRole::Admin->value) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Akses ditolak. Hanya Master Admin yang dapat menetapkan peran Master Admin.',
+            ], 403);
+        }
+
+        if ($targetCurrentRole === UserRole::Admin->value && $actorRole !== UserRole::Admin->value) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Akses ditolak. Hanya Master Admin yang dapat mengubah peran akun Master Admin.',
+            ], 403);
+        }
+
         DB::transaction(function () use ($user, $normalizedRole, $request) {
             $user->user_role = $normalizedRole;
             $user->save();

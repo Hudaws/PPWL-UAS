@@ -672,7 +672,10 @@ function renderGreenAlertModal(modal) {
             class="w-full max-w-[490px] bg-white border-[2.5px] border-[#308242] rounded-[12px] shadow-[0_14px_38px_rgba(48,130,66,0.22)] p-6 sm:px-9 sm:py-8 text-center space-y-4 animate-modal-in"
         >
             <div class="flex justify-center">
-                ${uiIcons.exclamationCircle('w-12 h-12 sm:w-14 sm:h-14 text-[#308242]')}
+                ${modal.variant === 'success'
+                    ? uiIcons.checkCircle('w-12 h-12 sm:w-14 sm:h-14 text-[#308242]')
+                    : uiIcons.exclamationCircle('w-12 h-12 sm:w-14 sm:h-14 text-[#308242]')
+                }
             </div>
 
             <div class="space-y-1.5">
@@ -700,8 +703,27 @@ function renderGreenAlertModal(modal) {
     `;
 }
 
-function renderDosenConfirmModal(kind, busy) {
+function computeAutoGroupImpact(state) {
+    const teams = Array.isArray(state?.dosen?.teams) ? state.dosen.teams : [];
+    const complaints = Array.isArray(state?.dosen?.complaints) ? state.dosen.complaints : [];
+    const existingRegularTeams = teams.filter((t) => t.team_type === 'internal' && !t.is_custom && !t.is_locked);
+    const existingIds = new Set(existingRegularTeams.map((t) => Number(t.id)));
+    const projectsCount = existingRegularTeams.filter((t) => Boolean(t.project)).length;
+    const supervisorsCount = existingRegularTeams.filter((t) => Boolean(t.supervisor)).length;
+    const complaintsCount = complaints.filter((c) => existingIds.has(Number(c.team_id))).length;
+
+    return {
+        existingCount: existingRegularTeams.length,
+        projectsCount,
+        supervisorsCount,
+        complaintsCount,
+        blocked: projectsCount > 0 || complaintsCount > 0,
+    };
+}
+
+function renderDosenConfirmModal(kind, busy, state) {
     const isAutoGroup = kind === 'autogroup';
+    const impact = isAutoGroup ? computeAutoGroupImpact(state) : null;
     const title = isAutoGroup ? 'Konfirmasi Pengacakan Tim' : 'Konfirmasi Kunci Tim';
     const subtitle = isAutoGroup
         ? 'Apakah Anda yakin ingin melakukan pengacakan tim?'
@@ -710,6 +732,25 @@ function renderDosenConfirmModal(kind, busy) {
     const iconHtml = isAutoGroup
         ? uiIcons.dice('w-7 h-7 text-[#308242]')
         : uiIcons.lockClosed('w-7 h-7 text-[#308242]');
+
+    let warningHtml = '';
+    if (isAutoGroup && impact?.blocked) {
+        warningHtml = `
+            <div class="text-left bg-rose-50 border border-rose-300 rounded-[8px] px-3.5 py-2.5 text-[12px] text-rose-800 space-y-1">
+                <p class="font-bold">Pengacakan ulang tidak diizinkan!</p>
+                <p>Terdapat ${impact.existingCount} tim reguler lama yang sudah memiliki ${impact.projectsCount} data proyek dan ${impact.complaintsCount} tiket pengaduan. Hapus atau arsipkan data terkait terlebih dahulu agar tidak hilang.</p>
+            </div>
+        `;
+    } else if (isAutoGroup && impact && impact.existingCount > 0) {
+        warningHtml = `
+            <div class="text-left bg-amber-50 border border-amber-300 rounded-[8px] px-3.5 py-2.5 text-[12px] text-amber-900 space-y-1">
+                <p class="font-bold">Peringatan Pengacakan Ulang</p>
+                <p>Menjalankan pengacakan ulang akan mengganti ${impact.existingCount} tim reguler lama${impact.supervisorsCount > 0 ? ` dan menghapus penugasan ${impact.supervisorsCount} Asisten Praktikum` : ''}.</p>
+            </div>
+        `;
+    }
+
+    const disableConfirm = busy || Boolean(isAutoGroup && impact?.blocked);
 
     return `
         <div
@@ -725,19 +766,20 @@ function renderDosenConfirmModal(kind, busy) {
                 <h2 class="text-[19px] sm:text-[21px] font-bold text-[#486284]">${title}</h2>
                 <p class="text-[13.5px] text-[#5F7693]">${subtitle}</p>
             </div>
+            ${warningHtml}
             <div class="flex items-center justify-center gap-4 pt-1">
                 <button
                     type="button"
                     data-action="close-modal"
                     class="min-w-[100px] min-h-[40px] px-4 border border-[#8DD99D] hover:border-[#308242] text-[#486284] font-semibold text-[13px] rounded-[5px] transition cursor-pointer"
                 >
-                    Tidak
+                    ${impact?.blocked ? 'Tutup' : 'Tidak'}
                 </button>
                 <button
                     type="button"
                     data-action="${confirmAction}"
-                    ${busy ? 'disabled' : ''}
-                    class="min-w-[100px] min-h-[40px] px-5 bg-[#308242] hover:bg-[#256834] text-white font-semibold text-[13px] rounded-[5px] transition cursor-pointer disabled:opacity-60"
+                    ${disableConfirm ? 'disabled' : ''}
+                    class="min-w-[100px] min-h-[40px] px-5 bg-[#308242] hover:bg-[#256834] text-white font-semibold text-[13px] rounded-[5px] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     ${busy ? 'Proses...' : 'Iya'}
                 </button>
@@ -756,12 +798,17 @@ function renderDosenCalendarModal(state) {
     const hasExisting = Boolean(cm.initialHadValue);
     const title = hasExisting ? 'Ubah Jadwal' : 'Tambah Jadwal';
     const subtitle = isRange
-        ? (cm.startIso
+        ? (cm.startIso && cm.endIso
             ? `Rentang jadwal: ${formatShortRangeHeader(cm.startIso, cm.endIso)}`
-            : 'Pilih tanggal mulai dan tanggal selesai pada kalender.')
+            : cm.startIso
+                ? `Tanggal mulai: ${formatIsoToIndoDate(cm.startIso)} — pilih tanggal selesai.`
+                : 'Pilih tanggal mulai dan tanggal selesai pada kalender.')
         : (cm.startIso
             ? `Tanggal rilis: ${formatIsoToIndoDate(cm.startIso)}`
             : 'Pilih tanggal rilis tim PAD pada kalender.');
+    const canSave = isRange
+        ? Boolean(cm.startIso && cm.endIso && cm.endIso > cm.startIso)
+        : Boolean(cm.startIso);
 
     const firstDayOfMonth = new Date(year, month, 1);
     const jsDay = firstDayOfMonth.getDay(); // 0=Sun..6=Sat
@@ -890,7 +937,7 @@ function renderDosenCalendarModal(state) {
                 <button
                     type="button"
                     data-action="dosen-calendar-save"
-                    ${!cm.startIso || cm.saving ? 'disabled' : ''}
+                    ${!canSave || cm.saving ? 'disabled' : ''}
                     class="min-w-[140px] min-h-[38px] px-4 bg-[#308242] hover:bg-[#256834] text-white font-semibold text-[12.5px] rounded-[5px] shadow-xs cursor-pointer disabled:opacity-55"
                 >
                     ${cm.saving ? 'Menyimpan...' : (hasExisting ? 'Simpan Perubahan' : 'Simpan Jadwal')}
@@ -1912,7 +1959,7 @@ export function renderModal(state, opts = {}) {
             dialogHtml = renderMasterAdminRevokeModal(state.modal, state);
             break;
         case 'dosen-confirm-autogroup':
-            dialogHtml = renderDosenConfirmModal('autogroup', state.dosen.busyAction === 'autogroup');
+            dialogHtml = renderDosenConfirmModal('autogroup', state.dosen.busyAction === 'autogroup', state);
             break;
         case 'dosen-confirm-lock-all':
             dialogHtml = renderDosenConfirmLockAllModal(state);

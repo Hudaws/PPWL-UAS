@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
+use App\Models\Complaint;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\StudentProfile;
@@ -700,14 +701,32 @@ class TeamController extends Controller
         $this->prioritizeAndShuffle($arrayFe);
         $this->prioritizeAndShuffle($arrayBe);
 
-        // 6. Persistence in Database
-        $createdTeams = DB::transaction(function () use ($teamCount, $arrayPm, $arrayUiux, $arrayFe, $arrayBe) {
-            // Reset any previous unlocked non-custom regular teams
-            $existingUnlockedTeamIds = Team::where('team_type', 'internal')
-                ->where('is_custom', false)
-                ->where('is_locked', false)
-                ->pluck('id');
+        // 5b. Protect existing regular teams that already have projects or complaints
+        $existingUnlockedTeamIds = Team::where('team_type', 'internal')
+            ->where('is_custom', false)
+            ->where('is_locked', false)
+            ->pluck('id');
 
+        if ($existingUnlockedTeamIds->isNotEmpty()) {
+            $projectsCount = Project::whereIn('project_team', $existingUnlockedTeamIds)->count();
+            $complaintsCount = Complaint::whereIn('team_id', $existingUnlockedTeamIds)->count();
+
+            if ($projectsCount > 0 || $complaintsCount > 0) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Pengacakan ulang diblokir karena tim reguler lama sudah memiliki data proyek ('.$projectsCount.') dan/atau pengaduan ('.$complaintsCount.'). Hapus atau arsipkan data terkait terlebih dahulu agar tidak hilang.',
+                    'data' => [
+                        'existing_regular_teams_count' => $existingUnlockedTeamIds->count(),
+                        'projects_count' => $projectsCount,
+                        'complaints_count' => $complaintsCount,
+                    ],
+                ], 422);
+            }
+        }
+
+        // 6. Persistence in Database
+        $createdTeams = DB::transaction(function () use ($teamCount, $arrayPm, $arrayUiux, $arrayFe, $arrayBe, $existingUnlockedTeamIds) {
+            // Reset any previous unlocked non-custom regular teams
             if ($existingUnlockedTeamIds->isNotEmpty()) {
                 StudentProfile::whereIn('team_id', $existingUnlockedTeamIds)->update(['team_id' => null]);
                 Project::whereIn('project_team', $existingUnlockedTeamIds)->delete();
@@ -736,7 +755,30 @@ class TeamController extends Controller
             return $teams;
         });
 
-        $remainingCount = $students->count() - ($teamCount * 4);
+        $remainingProfiles = array_merge(
+            array_slice($arrayPm, $teamCount),
+            array_slice($arrayUiux, $teamCount),
+            array_slice($arrayFe, $teamCount),
+            array_slice($arrayBe, $teamCount),
+        );
+
+        $remainingStudents = array_values(array_map(function (StudentProfile $sp): array {
+            $role = $sp->evaluation?->finalRole;
+
+            return [
+                'user_id' => $sp->user_id,
+                'name' => $sp->user?->name,
+                'email' => $sp->user?->email,
+                'nim' => $sp->nim,
+                'final_role' => $role ? [
+                    'id' => $role->id,
+                    'code' => $role->code,
+                    'name' => $role->name,
+                ] : null,
+            ];
+        }, $remainingProfiles));
+
+        $remainingCount = count($remainingStudents);
 
         $teamIds = collect($createdTeams)->pluck('id');
         $teamsWithRelations = Team::whereIn('id', $teamIds)
@@ -758,13 +800,19 @@ class TeamController extends Controller
             ]
         );
 
+        $message = "Auto-Grouping Engine berhasil membentuk {$teamCount} tim reguler seimbang.";
+        if ($remainingCount > 0) {
+            $message .= " {$remainingCount} mahasiswa reguler belum mendapat tim karena komposisi role tidak seimbang.";
+        }
+
         return response()->json([
             'status' => 'success',
-            'message' => "Auto-Grouping Engine berhasil membentuk {$teamCount} tim reguler seimbang.",
+            'message' => $message,
             'data' => [
                 'teams_created_count' => $teamCount,
                 'students_grouped_count' => $teamCount * 4,
                 'remaining_students_count' => $remainingCount,
+                'remaining_students' => $remainingStudents,
                 'teams' => $this->formatTeamsCollection($teamsWithRelations),
             ],
         ]);
@@ -800,6 +848,21 @@ class TeamController extends Controller
                     'reset_teams_count' => 0,
                 ],
             ]);
+        }
+
+        $projectsCount = Project::whereIn('project_team', $regularTeamIds)->count();
+        $complaintsCount = Complaint::whereIn('team_id', $regularTeamIds)->count();
+
+        if ($projectsCount > 0 || $complaintsCount > 0) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Reset pembagian tim diblokir karena tim reguler lama sudah memiliki data proyek ('.$projectsCount.') dan/atau pengaduan ('.$complaintsCount.').',
+                'data' => [
+                    'existing_regular_teams_count' => $regularTeamIds->count(),
+                    'projects_count' => $projectsCount,
+                    'complaints_count' => $complaintsCount,
+                ],
+            ], 422);
         }
 
         DB::transaction(function () use ($regularTeamIds) {

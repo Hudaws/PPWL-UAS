@@ -271,6 +271,12 @@ export const uiIcons = {
             <circle cx="12" cy="16.5" r="1.2" fill="#FFFFFF"/>
         </svg>
     `,
+    checkCircle: (className = 'w-12 h-12 text-[#308242]') => `
+        <svg viewBox="0 0 24 24" fill="currentColor" class="${className}" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M8.5 12.5 11 15l4.8-5.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+    `,
     lockClosed: (className = 'w-4 h-4') => `
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}" aria-hidden="true">
             <rect x="4" y="11" width="16" height="9" rx="2"/>
