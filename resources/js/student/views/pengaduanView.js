@@ -193,7 +193,7 @@ export function renderPengaduanView(state) {
                         type="text"
                         data-input="complaint-reason"
                         value="${escapeHtml(form.reason)}"
-                        placeholder="Alasan pengaduan"
+                        placeholder="Alasan pengaduan *"
                         ${noTeam ? 'disabled' : ''}
                         class="w-full bg-transparent text-[12.5px] sm:text-[13px] ${form.reason ? 'not-italic text-[#181C1F]' : 'italic'} placeholder:italic placeholder:text-[#5F7693] focus:outline-none"
                     />
@@ -244,12 +244,12 @@ export function renderPengaduanView(state) {
                 <div class="border border-[#83B9EF] focus-within:border-[#0773DF] focus-within:ring-1 focus-within:ring-[#83B9EF] rounded-[5px] bg-white overflow-hidden transition">
                     <div class="flex items-center gap-2.5 px-3 py-2 border-b border-[#83B9EF]">
                         ${uiIcons.pencil('w-4 h-4 text-[#0773DF] shrink-0')}
-                        <span class="text-[12.5px] italic text-[#5F7693]">Deskripsi lanjut</span>
+                        <span class="text-[12.5px] italic text-[#5F7693]">Deskripsi lanjut <span class="text-rose-500 not-italic">*</span></span>
                     </div>
                     <textarea
                         data-input="complaint-description"
                         rows="5"
-                        placeholder="Tuliskan kronologi lengkap pengaduan..."
+                        placeholder="Tuliskan kronologi lengkap pengaduan (wajib diisi, min. 5 karakter)..."
                         ${noTeam ? 'disabled' : ''}
                         class="w-full px-3 py-2.5 bg-transparent text-[12.5px] sm:text-[13px] text-[#181C1F] placeholder:italic placeholder:text-[#5F7693]/70 focus:outline-none resize-y min-h-[120px]"
                     >${escapeHtml(form.description)}</textarea>
@@ -410,7 +410,7 @@ export function renderPengaduanView(state) {
                         type="text"
                         data-input="complaint-reason"
                         value="${escapeHtml(form.reason)}"
-                        placeholder="Alasan pengaduan"
+                        placeholder="Alasan pengaduan *"
                         ${noTeam ? 'disabled' : ''}
                         class="w-full bg-transparent ${form.reason ? 'not-italic text-[#486284]' : 'italic'} placeholder:italic placeholder:text-[#7C93AE] focus:outline-none"
                     />
@@ -460,11 +460,11 @@ export function renderPengaduanView(state) {
 
             <!-- 5. Deskripsi lanjut -->
             <div class="space-y-1.5">
-                <label class="block text-[13.5px] font-bold text-[#486284]">Deskripsi lanjut</label>
+                <label class="block text-[13.5px] font-bold text-[#486284]">Deskripsi lanjut <span class="text-rose-500">*</span></label>
                 <textarea
                     data-input="complaint-description"
                     rows="5"
-                    placeholder="Tuliskan kronologi lengkap pengaduan..."
+                    placeholder="Tuliskan kronologi lengkap pengaduan (wajib diisi, min. 5 karakter)..."
                     ${noTeam ? 'disabled' : ''}
                     class="w-full border-[1.5px] border-[#0773DF] rounded-[10px] px-3.5 py-3 bg-white text-[#486284] placeholder:italic placeholder:text-[#7C93AE] focus:outline-none resize-y min-h-[125px]"
                 >${escapeHtml(form.description)}</textarea>

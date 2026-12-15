@@ -389,21 +389,38 @@ function renderControlTab(state) {
         `;
     }
 
+    const regularUnassigned = (Array.isArray(d.unassignedStudents) ? d.unassignedStudents : []).filter((s) => !s.is_bypass);
+    const unassignedAlertHtml = internalTeams.length > 0 && regularUnassigned.length > 0
+        ? `
+            <div class="text-left bg-amber-50 border border-amber-300 rounded-[6px] p-3 space-y-1.5">
+                <p class="text-[12px] font-bold text-amber-900">
+                    ${regularUnassigned.length} Mahasiswa Reguler Belum Mendapat Tim:
+                </p>
+                <p class="text-[11.5px] text-amber-800 leading-relaxed">
+                    ${regularUnassigned.map((s) => `${escapeHtml(s.name || s.email || 'Mahasiswa')} (${escapeHtml(s.effective_role_code || '-')})`).join(', ')}
+                </p>
+                <p class="text-[11px] text-amber-800">
+                    Buka tab <button type="button" data-action="nav-tab" data-tab="dosen-result" class="font-bold underline cursor-pointer">Hasil Pengacakan</button> untuk memasukkan mereka ke tim atau membuat Tim Custom.
+                </p>
+            </div>
+        `
+        : '';
+
     const busyLock = d.busyAction === 'lock';
     const busyAutoGroup = d.busyAction === 'autogroup';
     const isExpanded = (code) => d.previewExpanded || d.expandedRoleCodes?.has(code);
     const dosenName = state.user?.name || 'Dosen Pengampu';
 
     if (d.mobileSubpage === 'calendar' && d.calendarModal) {
-        return `${renderMobileCalendarPage(state)}<div class="hidden sm:block">${renderDesktopControl(state, { totalKrs, formDoneCount, formDonePct, exclusiveTeams, bypassMemberTotal, allLocked, regTimeline, releaseTimeline, isRole2Req, lockedCount, busyLock, busyAutoGroup, groups, effectiveQuota, isExpanded, statusPillHtml, internalTeams, hasLockedRegularTeams })}</div>`;
+        return `${renderMobileCalendarPage(state)}<div class="hidden sm:block">${renderDesktopControl(state, { totalKrs, formDoneCount, formDonePct, exclusiveTeams, bypassMemberTotal, allLocked, regTimeline, releaseTimeline, isRole2Req, lockedCount, busyLock, busyAutoGroup, groups, effectiveQuota, isExpanded, statusPillHtml, internalTeams, hasLockedRegularTeams, unassignedAlertHtml })}</div>`;
     }
     if (d.mobileSubpage === 'confirm-autogroup') {
-        return `${renderMobileConfirmSubpage('confirm-autogroup', state)}<div class="hidden sm:block">${renderDesktopControl(state, { totalKrs, formDoneCount, formDonePct, exclusiveTeams, bypassMemberTotal, allLocked, regTimeline, releaseTimeline, isRole2Req, lockedCount, busyLock, busyAutoGroup, groups, effectiveQuota, isExpanded, statusPillHtml, internalTeams, hasLockedRegularTeams })}</div>`;
+        return `${renderMobileConfirmSubpage('confirm-autogroup', state)}<div class="hidden sm:block">${renderDesktopControl(state, { totalKrs, formDoneCount, formDonePct, exclusiveTeams, bypassMemberTotal, allLocked, regTimeline, releaseTimeline, isRole2Req, lockedCount, busyLock, busyAutoGroup, groups, effectiveQuota, isExpanded, statusPillHtml, internalTeams, hasLockedRegularTeams, unassignedAlertHtml })}</div>`;
     }
 
     return `
         <div class="hidden sm:block">
-            ${renderDesktopControl(state, { totalKrs, formDoneCount, formDonePct, exclusiveTeams, bypassMemberTotal, allLocked, regTimeline, releaseTimeline, isRole2Req, lockedCount, busyLock, busyAutoGroup, groups, effectiveQuota, isExpanded, statusPillHtml, internalTeams, hasLockedRegularTeams })}
+            ${renderDesktopControl(state, { totalKrs, formDoneCount, formDonePct, exclusiveTeams, bypassMemberTotal, allLocked, regTimeline, releaseTimeline, isRole2Req, lockedCount, busyLock, busyAutoGroup, groups, effectiveQuota, isExpanded, statusPillHtml, internalTeams, hasLockedRegularTeams, unassignedAlertHtml })}
         </div>
 
         <div class="sm:hidden w-full max-w-[440px] mx-auto space-y-4 relative z-10 pb-6">
@@ -531,6 +548,7 @@ function renderControlTab(state) {
                         Reset Pembagian Tim
                     </button>
                 ` : ''}
+                ${unassignedAlertHtml}
             </div>
         </div>
     `;
@@ -542,7 +560,7 @@ function renderDesktopControl(state, ctx) {
         totalKrs, formDoneCount, formDonePct, exclusiveTeams, bypassMemberTotal,
         allLocked, regTimeline, releaseTimeline, isRole2Req, lockedCount,
         busyLock, busyAutoGroup, groups, effectiveQuota, isExpanded,
-        statusPillHtml, internalTeams, hasLockedRegularTeams,
+        statusPillHtml, internalTeams, hasLockedRegularTeams, unassignedAlertHtml,
     } = ctx;
 
     return `
@@ -699,6 +717,7 @@ function renderDesktopControl(state, ctx) {
                         </button>
                     ` : ''}
                 </div>
+                ${unassignedAlertHtml}
             </div>
         </div>
     `;
@@ -1748,6 +1767,7 @@ export function renderDosenView(state) {
             backAction: 'dosen-back-complaints',
             reviewAction: 'dosen-review-complaint',
             reviewingId: d.reviewingId,
+            errorInfo: d.detailComplaintError,
         });
     }
 

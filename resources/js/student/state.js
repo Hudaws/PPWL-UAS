@@ -93,6 +93,7 @@ export const state = {
         mobileSubpage: null, // null | 'team-detail' | 'project-edit'
         detailComplaintLoading: false,
         detailComplaint: null,
+        detailComplaintError: null,
         reviewingId: null,
         projectSubmitting: false,
         projectForm: {
@@ -142,6 +143,7 @@ export const state = {
         complaints: [],
         detailComplaintLoading: false,
         detailComplaint: null,
+        detailComplaintError: null,
         reviewingId: null,
         teams: [],
         teamPage: 1,
@@ -194,6 +196,7 @@ export const state = {
         complaints: [],
         detailComplaintLoading: false,
         detailComplaint: null,
+        detailComplaintError: null,
         reviewingId: null,
         busyAction: '',
         stakeholderForm: {
@@ -373,6 +376,7 @@ export function resetSessionState() {
         mobileSubpage: null,
         detailComplaintLoading: false,
         detailComplaint: null,
+        detailComplaintError: null,
         reviewingId: null,
         projectSubmitting: false,
         projectForm: {
@@ -420,6 +424,7 @@ export function resetSessionState() {
         complaints: [],
         detailComplaintLoading: false,
         detailComplaint: null,
+        detailComplaintError: null,
         reviewingId: null,
         teams: [],
         teamPage: 1,
@@ -471,6 +476,7 @@ export function resetSessionState() {
         complaints: [],
         detailComplaintLoading: false,
         detailComplaint: null,
+        detailComplaintError: null,
         reviewingId: null,
         busyAction: '',
         stakeholderForm: {

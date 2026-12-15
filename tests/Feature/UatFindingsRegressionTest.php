@@ -267,4 +267,52 @@ class UatFindingsRegressionTest extends TestCase
                 ],
             ]);
     }
+
+    // #8: Exclusive bypass team does not leak member student name as Project Owner
+    public function test_finding_08_bypass_team_does_not_show_student_member_as_project_owner(): void
+    {
+        $lecturer = User::factory()->lecturer()->create();
+        $student = User::factory()->student()->create([
+            'name' => 'Dev Student Bypass',
+            'email' => 'dev.bypass@mail.ugm.ac.id',
+        ]);
+        StudentProfile::create([
+            'user_id' => $student->id,
+            'nim' => '22/520001/SV/22001',
+            'is_bypass' => false,
+        ]);
+
+        Sanctum::actingAs($lecturer);
+
+        $createRes = $this->postJson('/api/v1/teams/exclusive', [
+            'team_name' => 'Tim LIDM UAT',
+            'project_associate' => 'LIDM - Inovasi Teknologi Digital Pendidikan',
+            'members' => [['user_id' => $student->id]],
+        ])->assertStatus(201);
+
+        $teamId = $createRes->json('data.id');
+
+        $this->getJson('/api/v1/teams')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.id', $teamId)
+            ->assertJsonPath('data.0.project.owner_display_name', null)
+            ->assertJsonPath('data.0.project.owner', null);
+
+        // Student's own /my-team endpoint also hides placeholder student owner
+        Sanctum::actingAs($student);
+        $this->getJson('/api/v1/student/my-team')
+            ->assertStatus(200)
+            ->assertJsonPath('data.team.project.owner_display_name', null)
+            ->assertJsonPath('data.team.project.owner', null);
+
+        // When lecturer explicitly inputs a real Project Owner, it is shown
+        Sanctum::actingAs($lecturer);
+        $this->postJson("/api/v1/teams/{$teamId}/project", [
+            'project_name' => 'Tim LIDM UAT',
+            'project_owner_name' => 'Ir. Dinar Nugroho Pratomo',
+            'project_associate' => 'LIDM - Inovasi Teknologi Digital Pendidikan',
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.owner_display_name', 'Ir. Dinar Nugroho Pratomo');
+    }
 }

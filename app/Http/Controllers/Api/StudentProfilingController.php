@@ -313,7 +313,7 @@ class StudentProfilingController extends Controller
                         'description' => $team->project->project_description,
                         'associate' => $team->project->project_associate,
                         'owner_display_name' => $this->resolveProjectOwnerDisplayName($team->project),
-                        'owner' => $team->project->owner ? [
+                        'owner' => ($team->project->owner && ! $this->isStudentPlaceholderOwner($team->project)) ? [
                             'id' => $team->project->owner->id,
                             'name' => $team->project->owner->name,
                             'email' => $team->project->owner->email,
@@ -516,6 +516,21 @@ class StudentProfilingController extends Controller
     }
 
     /**
+     * Check whether project_owner is a student account used purely as a DB FK placeholder.
+     */
+    protected function isStudentPlaceholderOwner(?\App\Models\Project $project): bool
+    {
+        $owner = $project?->owner;
+        if (! $owner) {
+            return false;
+        }
+
+        $rawRole = $owner->user_role instanceof UserRole ? $owner->user_role->value : (string) $owner->user_role;
+
+        return UserRole::normalize($rawRole) === UserRole::Student->value;
+    }
+
+    /**
      * Resolve display name of a project's owner, preferring manual "PO: ..." line if present.
      */
     protected function resolveProjectOwnerDisplayName(?\App\Models\Project $project): ?string
@@ -530,6 +545,10 @@ class StudentProfilingController extends Controller
             if ($manualOwner !== '') {
                 return $manualOwner;
             }
+        }
+
+        if ($this->isStudentPlaceholderOwner($project)) {
+            return null;
         }
 
         return $project->owner?->name;

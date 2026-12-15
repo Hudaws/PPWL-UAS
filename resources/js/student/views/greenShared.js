@@ -856,9 +856,17 @@ export function renderGreenComplaintDetail(complaint, loading = false, opts = {}
     }
 
     if (!complaint) {
+        const errStatus = Number(opts.errorInfo?.status || 0);
+        const isForbidden = errStatus === 403;
+        const msg = opts.errorInfo?.message
+            || (isForbidden
+                ? 'Akses ditolak. Anda tidak memiliki izin untuk melihat tiket pengaduan ini.'
+                : 'Data tiket pengaduan tidak ditemukan.');
+
         return `
-            <div class="w-full max-w-[660px] mx-auto bg-white border-[1.5px] border-[#308242] rounded-[4px] p-6 text-center space-y-4">
-                <p class="text-[14px] text-[#486284]">Data tiket pengaduan tidak ditemukan.</p>
+            <div class="w-full max-w-[660px] mx-auto bg-white border-[1.5px] ${isForbidden ? 'border-rose-400' : 'border-[#308242]'} rounded-[4px] p-6 text-center space-y-3">
+                ${isForbidden ? `<h2 class="text-[18px] font-bold text-rose-700">Akses Ditolak</h2>` : ''}
+                <p class="text-[14px] text-[#486284]">${escapeHtml(msg)}</p>
                 <button type="button" data-action="${backAction}" class="inline-flex items-center gap-2 bg-[#308242] text-white font-semibold text-[13px] px-4 min-h-[42px] rounded-[4px] cursor-pointer">
                     ${uiIcons.arrowLeft('w-4 h-4')}
                     <span>Kembali</span>

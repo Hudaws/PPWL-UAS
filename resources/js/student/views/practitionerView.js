@@ -23,6 +23,7 @@ export function renderPractitionerView(state) {
             backAction: 'practitioner-back-complaints',
             reviewAction: 'practitioner-review-complaint',
             reviewingId: p.reviewingId,
+            errorInfo: p.detailComplaintError,
         });
     }
 

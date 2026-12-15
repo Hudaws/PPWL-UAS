@@ -442,13 +442,21 @@ async function loadAsprakData(force = false, silent = false) {
 async function loadAsprakComplaintById(complaintId) {
     state.asprak.detailComplaintLoading = true;
     state.asprak.detailComplaint = null;
+    state.asprak.detailComplaintError = null;
     renderApp();
 
     try {
         const res = await fetchComplaintDetail(complaintId);
         state.asprak.detailComplaint = res?.data || null;
-    } catch {
+    } catch (error) {
+        const status = Number(error?.response?.status || 0);
         state.asprak.detailComplaint = null;
+        state.asprak.detailComplaintError = {
+            status,
+            message: status === 403
+                ? formatApiError(error, 'Akses ditolak. Anda tidak memiliki izin untuk melihat tiket pengaduan ini.')
+                : formatApiError(error, 'Data tiket pengaduan tidak ditemukan.'),
+        };
     } finally {
         state.asprak.detailComplaintLoading = false;
         renderApp();
@@ -594,12 +602,20 @@ async function loadPractitionerStudentDetail(userId) {
 async function loadPractitionerComplaintById(complaintId) {
     state.practitioner.detailComplaintLoading = true;
     state.practitioner.detailComplaint = null;
+    state.practitioner.detailComplaintError = null;
     renderApp();
     try {
         const res = await fetchComplaintDetail(complaintId);
         state.practitioner.detailComplaint = res?.data || null;
-    } catch {
+    } catch (error) {
+        const status = Number(error?.response?.status || 0);
         state.practitioner.detailComplaint = null;
+        state.practitioner.detailComplaintError = {
+            status,
+            message: status === 403
+                ? formatApiError(error, 'Akses ditolak. Anda tidak memiliki izin untuk melihat tiket pengaduan ini.')
+                : formatApiError(error, 'Data tiket pengaduan tidak ditemukan.'),
+        };
     } finally {
         state.practitioner.detailComplaintLoading = false;
         renderApp();
@@ -765,12 +781,20 @@ async function loadDosenData(force = false, silent = false) {
 async function loadDosenComplaintById(complaintId) {
     state.dosen.detailComplaintLoading = true;
     state.dosen.detailComplaint = null;
+    state.dosen.detailComplaintError = null;
     renderApp();
     try {
         const res = await fetchComplaintDetail(complaintId);
         state.dosen.detailComplaint = res?.data || null;
-    } catch {
+    } catch (error) {
+        const status = Number(error?.response?.status || 0);
         state.dosen.detailComplaint = null;
+        state.dosen.detailComplaintError = {
+            status,
+            message: status === 403
+                ? formatApiError(error, 'Akses ditolak. Anda tidak memiliki izin untuk melihat tiket pengaduan ini.')
+                : formatApiError(error, 'Data tiket pengaduan tidak ditemukan.'),
+        };
     } finally {
         state.dosen.detailComplaintLoading = false;
         renderApp();
@@ -933,7 +957,7 @@ async function boot() {
     }
 }
 
-function validateBeforeSavingProfile() {
+function validateProfileStepFields() {
     const { config, form } = state.profiling;
     const missing = [];
 
@@ -973,6 +997,13 @@ function validateBeforeSavingProfile() {
         }
     }
 
+    return missing;
+}
+
+function validateBeforeSavingProfile() {
+    const { form } = state.profiling;
+    const missing = validateProfileStepFields();
+
     if (form.skill_ids.size === 0) {
         missing.push('Pilih minimal satu skillset yang kamu kuasai.');
     }
@@ -990,12 +1021,15 @@ function validateBeforeSendingComplaint() {
 
     const reason = String(form.reason || '').trim();
     const details = String(form.description || '').trim();
-    const combinedLength = (reason + details).trim().length;
 
-    if (!reason && !details) {
-        missing.push('Alasan atau deskripsi lanjut pengaduan wajib diisi.');
-    } else if (combinedLength < 5) {
-        missing.push('Uraian alasan/deskripsi pengaduan minimal 5 karakter.');
+    if (!reason) {
+        missing.push('Alasan pengaduan wajib diisi.');
+    }
+
+    if (!details) {
+        missing.push('Deskripsi lanjut pengaduan wajib diisi.');
+    } else if (details.length < 5) {
+        missing.push('Deskripsi lanjut pengaduan minimal 5 karakter.');
     }
 
     if (!form.file) {
@@ -1205,19 +1239,28 @@ document.addEventListener('change', async (event) => {
         if (action === 'dosen-inline-role') {
             const userId = Number(target.dataset.userId);
             const newRole = target.value;
-            try {
-                await updateUserRole(userId, newRole);
-                await loadDosenData(true);
-                await loadDevUsersIfLocal();
-            } catch (error) {
-                state.modal = {
-                    type: 'green-alert',
-                    title: 'Gagal Mengubah Peran',
-                    subtitle: formatApiError(error, 'Peran user tidak dapat diperbarui.'),
-                    buttonLabel: 'Oke',
-                };
-                await loadDosenUsersOnly(true);
+            const targetUser = (state.dosen.users || []).find((u) => Number(u.id) === userId);
+            if (!targetUser || targetUser.user_role === newRole) {
+                return;
             }
+            const roleLabels = {
+                practitioner: 'Praktisi',
+                assistant: 'Asprak',
+                student: 'Mahasiswa',
+                lecturer: 'Dosen',
+                admin: 'Admin',
+            };
+            state.modal = {
+                type: 'dosen-confirm-inline-role',
+                userId,
+                userName: targetUser.name || targetUser.email || '-',
+                userEmail: targetUser.email || '-',
+                currentRole: targetUser.user_role,
+                newRole,
+                currentRoleLabel: roleLabels[targetUser.user_role] || targetUser.user_role || '-',
+                newRoleLabel: roleLabels[newRole] || newRole,
+            };
+            renderApp();
             return;
         }
         if (action === 'dosen-bypass-category') {
@@ -1701,7 +1744,7 @@ function dismissActiveModal() {
             renderApp();
             break;
 
-        case 'go-skillset':
+        case 'go-skillset': {
             if (state.profiling.config.is_registration_open === false) {
                 state.modal = {
                     type: 'alert',
@@ -1712,12 +1755,13 @@ function dismissActiveModal() {
                 renderApp();
                 break;
             }
-            if (!state.profiling.form.role_1_id) {
+            const stepMissing = validateProfileStepFields();
+            if (stepMissing.length > 0) {
                 state.modal = {
                     type: 'alert',
                     title: 'Profile kamu belum lengkap :(',
                     subtitle: 'Lengkapin dulu yuk! Sebelum lanjut ke Skillset Form',
-                    details: ['Pilih Role 1 kamu terlebih dahulu.'],
+                    details: stepMissing,
                     buttonLabel: 'Siyapp',
                 };
                 renderApp();
@@ -1728,6 +1772,7 @@ function dismissActiveModal() {
             state.profiling.activeSkillRoleSlot = 1;
             renderApp();
             break;
+        }
 
         case 'back-to-profile':
             state.profiling.step = 'profile';
@@ -2375,9 +2420,22 @@ function dismissActiveModal() {
             await executePractitionerSaveDetail();
             break;
 
-        case 'practitioner-reset-role':
-            await executePractitionerResetRole();
+        case 'practitioner-reset-role': {
+            const st = state.practitioner.detail?.student || {};
+            const ev = state.practitioner.detail?.evaluation || {};
+            const curRole = ev.final_role || st.role_1;
+            const recRole = ev.recommended_role;
+            state.modal = {
+                type: 'confirm-reset-role',
+                scope: 'practitioner',
+                studentName: st.name || st.email || '-',
+                studentNim: st.nim || '-',
+                currentRoleLabel: curRole ? roleFullTitle(curRole.code, curRole.name) : '-',
+                recommendedRoleLabel: recRole ? roleFullTitle(recRole.code, recRole.name) : '-',
+            };
+            renderApp();
             break;
+        }
 
         case 'practitioner-export':
             await executeExportStudentsCsv(state.practitioner.search);
@@ -2564,8 +2622,36 @@ function dismissActiveModal() {
             await executeDosenSaveStudentDetail();
             break;
 
-        case 'dosen-reset-role':
-            await executeDosenResetStudentRole();
+        case 'dosen-reset-role': {
+            const st = state.dosen.studentDetail?.student || {};
+            const ev = state.dosen.studentDetail?.evaluation || {};
+            const curRole = ev.final_role || st.role_1;
+            const recRole = ev.recommended_role;
+            state.modal = {
+                type: 'confirm-reset-role',
+                scope: 'dosen',
+                studentName: st.name || st.email || '-',
+                studentNim: st.nim || '-',
+                currentRoleLabel: curRole ? roleFullTitle(curRole.code, curRole.name) : '-',
+                recommendedRoleLabel: recRole ? roleFullTitle(recRole.code, recRole.name) : '-',
+            };
+            renderApp();
+            break;
+        }
+
+        case 'confirm-reset-role-save': {
+            const scope = actionEl.dataset.scope || state.modal?.scope || 'dosen';
+            state.modal = null;
+            if (scope === 'practitioner') {
+                await executePractitionerResetRole();
+            } else {
+                await executeDosenResetStudentRole();
+            }
+            break;
+        }
+
+        case 'dosen-confirm-inline-role-save':
+            await executeDosenInlineRoleChange();
             break;
 
         case 'dosen-export':
@@ -2612,19 +2698,19 @@ function dismissActiveModal() {
             await executeSaveDosenCalendar();
             break;
 
-        case 'dosen-toggle-lock-all':
-            if (actionEl.dataset.mode === 'lock') {
-                state.modal = { type: 'dosen-confirm-lock-all' };
-                renderApp();
-            } else {
-                await executeDosenLockAll(false);
-            }
+        case 'dosen-toggle-lock-all': {
+            const mode = actionEl.dataset.mode === 'unlock' ? 'unlock' : 'lock';
+            state.modal = { type: 'dosen-confirm-lock-all', mode };
+            renderApp();
             break;
+        }
 
-        case 'dosen-confirm-lock-all':
+        case 'dosen-confirm-lock-all': {
+            const shouldLock = state.modal?.mode !== 'unlock';
             state.modal = null;
-            await executeDosenLockAll(true);
+            await executeDosenLockAll(shouldLock);
             break;
+        }
 
         case 'dosen-open-autogroup-confirm':
             if (window.innerWidth < 640) {
@@ -3398,6 +3484,7 @@ async function executePractitionerResetRole() {
         await loadPractitionerStudentDetail(userId);
         state.modal = {
             type: 'green-alert',
+            variant: 'success',
             title: 'Role Direset ke Saran Sistem',
             subtitle: 'Posisi final mahasiswa berhasil dikembalikan ke rekomendasi awal scoring engine.',
             buttonLabel: 'Oke',
@@ -3501,6 +3588,37 @@ async function executeDosenSaveNote() {
     }
 }
 
+async function executeDosenInlineRoleChange() {
+    const modal = state.modal;
+    if (!modal || modal.type !== 'dosen-confirm-inline-role') return;
+    const { userId, newRole, newRoleLabel, userName } = modal;
+    state.dosen.busyAction = 'inline-role';
+    renderApp();
+    try {
+        await updateUserRole(userId, newRole);
+        state.modal = {
+            type: 'green-alert',
+            variant: 'success',
+            title: 'Peran Diperbarui',
+            subtitle: `Peran ${userName} berhasil diubah menjadi ${newRoleLabel}.`,
+            buttonLabel: 'Oke',
+        };
+        await loadDosenData(true);
+        await loadDevUsersIfLocal();
+    } catch (error) {
+        state.modal = {
+            type: 'green-alert',
+            title: 'Gagal Mengubah Peran',
+            subtitle: formatApiError(error, 'Peran user tidak dapat diperbarui.'),
+            buttonLabel: 'Oke',
+        };
+        await loadDosenUsersOnly(true);
+    } finally {
+        state.dosen.busyAction = '';
+        renderApp();
+    }
+}
+
 async function executeDosenResetStudentRole() {
     const d = state.dosen;
     const userId = d.selectedStudentId;
@@ -3513,6 +3631,7 @@ async function executeDosenResetStudentRole() {
         await loadDosenStudentDetail(userId);
         state.modal = {
             type: 'green-alert',
+            variant: 'success',
             title: 'Role Direset ke Saran Sistem',
             subtitle: 'Posisi final mahasiswa berhasil dikembalikan ke rekomendasi awal sistem.',
             buttonLabel: 'Oke',
