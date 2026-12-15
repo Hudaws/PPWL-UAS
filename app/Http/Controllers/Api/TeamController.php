@@ -1171,7 +1171,7 @@ class TeamController extends Controller
                 'project_associate' => $project->project_associate,
                 'project_description' => $project->project_description,
                 'owner_display_name' => $this->extractProjectOwnerDisplayName($project),
-                'owner' => $project->owner ? [
+                'owner' => ($project->owner && ! $this->isStudentPlaceholderOwner($project)) ? [
                     'id' => $project->owner->id,
                     'name' => $project->owner->name,
                     'email' => $project->owner->email,
@@ -1557,7 +1557,7 @@ class TeamController extends Controller
                     'project_associate' => $team->project->project_associate,
                     'project_description' => $team->project->project_description,
                     'owner_display_name' => $this->extractProjectOwnerDisplayName($team->project),
-                    'owner' => $team->project->owner ? [
+                    'owner' => ($team->project->owner && ! $this->isStudentPlaceholderOwner($team->project)) ? [
                         'id' => $team->project->owner->id,
                         'name' => $team->project->owner->name,
                         'email' => $team->project->owner->email,
@@ -1567,6 +1567,21 @@ class TeamController extends Controller
                 'members' => $formattedMembers,
             ];
         })->values()->all();
+    }
+
+    /**
+     * Check whether project_owner is a student account used purely as a DB FK placeholder.
+     */
+    protected function isStudentPlaceholderOwner(?Project $project): bool
+    {
+        $owner = $project?->owner;
+        if (! $owner) {
+            return false;
+        }
+
+        $rawRole = $owner->user_role instanceof UserRole ? $owner->user_role->value : (string) $owner->user_role;
+
+        return UserRole::normalize($rawRole) === UserRole::Student->value;
     }
 
     /**
@@ -1584,6 +1599,10 @@ class TeamController extends Controller
             if ($manualOwner !== '') {
                 return $manualOwner;
             }
+        }
+
+        if ($this->isStudentPlaceholderOwner($project)) {
+            return null;
         }
 
         return $project->owner?->name;

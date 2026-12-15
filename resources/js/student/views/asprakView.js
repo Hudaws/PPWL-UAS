@@ -271,6 +271,7 @@ export function renderAsprakView(state) {
                 backAction: 'asprak-back-complaints',
                 reviewAction: 'asprak-review-complaint',
                 reviewingId: state.asprak.reviewingId,
+                errorInfo: state.asprak.detailComplaintError,
             }
         );
     }

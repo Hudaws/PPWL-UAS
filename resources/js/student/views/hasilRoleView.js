@@ -8,6 +8,7 @@ import {
     escapeHtml,
     normalizeRoleCode,
     roleCardCornerCode,
+    roleDisplayTag,
     roleModalSectionTitle,
 } from '../utils.js';
 
@@ -157,21 +158,30 @@ export function renderHasilRoleView(state) {
 
     // Branch A: Belum punya Tim PAD
     if (!hasTeam) {
+        const finalRole = data?.final_role || null;
+        const roleTag = finalRole ? roleDisplayTag(finalRole.code, finalRole.name) : '';
+        const mobileSubtitleHtml = finalRole
+            ? `Final Role kamu (<span class="text-[#0773DF]">${escapeHtml(roleTag)}</span>) sudah ditetapkan, tapi <span class="text-[#0773DF]">Tim PAD</span> kamu belum terbentuk :)`
+            : 'Maaf ya! Tapi <span class="text-[#0773DF]">Role</span> dan <span class="text-[#0773DF]">Tim PAD</span> kamu belum ada :(';
+        const desktopHeadlineHtml = finalRole
+            ? `Final Role kamu (<span class="text-[#0773DF]">${escapeHtml(roleTag)}</span>) sudah ditetapkan,<br />tapi <span class="text-[#0773DF]">Tim PAD</span> kamu belum terbentuk :)`
+            : 'Maaf ya! Tapi <span class="text-[#0773DF]">Role</span> dan <span class="text-[#0773DF]">Tim PAD</span> kamu belum ada :(';
+
         return `
             <div class="w-full max-w-[760px] mx-auto relative z-10 flex flex-col items-center">
                 <!-- Mobile Header -->
                 <div class="sm:hidden text-center space-y-3 mb-6 px-2">
                     <div class="flex justify-center">${flower5Petal('w-12 h-12')}</div>
                     <h1 class="text-[24px] font-bold text-[#486284]">Sabar Yaa!</h1>
-                    <p class="text-[14.5px] font-semibold text-[#486284] leading-snug max-w-[310px] mx-auto">
-                        Maaf ya! Tapi <span class="text-[#0773DF]">Role</span> dan <span class="text-[#0773DF]">Tim PAD</span> kamu belum ada :(
+                    <p class="text-[14.5px] font-semibold text-[#486284] leading-snug max-w-[320px] mx-auto">
+                        ${mobileSubtitleHtml}
                     </p>
                 </div>
 
                 <!-- Desktop Header -->
                 <div class="hidden sm:block w-full max-w-[680px] border border-[#83B9EF] bg-white px-8 py-5 text-center mb-10">
-                    <h1 class="text-[26px] font-bold text-[#486284] leading-snug">
-                        Maaf ya! Tapi <span class="text-[#0773DF]">Role</span> dan <span class="text-[#0773DF]">Tim PAD</span> kamu belum ada :(
+                    <h1 class="text-[24px] font-bold text-[#486284] leading-snug">
+                        ${desktopHeadlineHtml}
                     </h1>
                 </div>
 
@@ -183,9 +193,9 @@ export function renderHasilRoleView(state) {
                     `).join('')}
                 </div>
 
-                ${data?.final_role ? `
+                ${finalRole ? `
                     <p class="mt-6 text-center text-[12px] sm:text-[13px] text-[#5F7693] max-w-[460px]">
-                        Profilmu sudah terekam. Pengumuman resmi Role &amp; Kelompok akan terbuka setelah proses pengelompokan tim dirilis oleh dosen.
+                        Profilmu sudah terekam. Kartu Role &amp; Kelompok akan terbuka setelah proses pengelompokan tim dirilis oleh dosen.
                     </p>
                 ` : ''}
             </div>

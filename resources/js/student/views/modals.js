@@ -1383,6 +1383,7 @@ function renderConfirmOverrideModal(modal, state) {
 
 function renderDosenConfirmLockAllModal(state) {
     const busy = state.dosen.busyAction === 'lock';
+    const isUnlock = state.modal?.mode === 'unlock';
     return `
         <div
             data-modal-dialog="true"
@@ -1391,12 +1392,17 @@ function renderDosenConfirmLockAllModal(state) {
             class="w-full max-w-[460px] bg-white border-[2.5px] border-[#308242] rounded-[12px] shadow-[0_14px_38px_rgba(48,130,66,0.22)] p-6 sm:px-8 sm:py-7 text-center space-y-4 animate-modal-in"
         >
             <div class="mx-auto w-14 h-14 rounded-full bg-[#C5E9CD] flex items-center justify-center">
-                ${uiIcons.lockClosed('w-7 h-7 text-[#308242]')}
+                ${isUnlock ? uiIcons.unlockOpen('w-7 h-7 text-[#308242]') : uiIcons.lockClosed('w-7 h-7 text-[#308242]')}
             </div>
             <div class="space-y-1.5">
-                <h2 class="text-[19px] sm:text-[21px] font-bold text-[#486284]">Konfirmasi Kunci Data Mahasiswa</h2>
+                <h2 class="text-[19px] sm:text-[21px] font-bold text-[#486284]">
+                    ${isUnlock ? 'Konfirmasi Buka Kunci Data Mahasiswa' : 'Konfirmasi Kunci Data Mahasiswa'}
+                </h2>
                 <p class="text-[13.5px] text-[#5F7693]">
-                    Apakah Anda yakin ingin mengunci seluruh data dan evaluasi final role mahasiswa?
+                    ${isUnlock
+                        ? 'Apakah Anda yakin ingin membuka kunci seluruh data dan evaluasi final role mahasiswa? Mahasiswa akan dapat mengubah profil kembali.'
+                        : 'Apakah Anda yakin ingin mengunci seluruh data dan evaluasi final role mahasiswa?'
+                    }
                 </p>
             </div>
             <div class="flex items-center justify-center gap-4 pt-1">
@@ -1409,7 +1415,90 @@ function renderDosenConfirmLockAllModal(state) {
                     ${busy ? 'disabled' : ''}
                     class="min-w-[120px] min-h-[40px] px-5 bg-[#308242] hover:bg-[#256834] text-white font-semibold text-[13px] rounded-[5px] cursor-pointer disabled:opacity-60"
                 >
-                    ${busy ? 'Memproses...' : 'Ya, Kunci Semua'}
+                    ${busy ? 'Memproses...' : (isUnlock ? 'Ya, Buka Kunci' : 'Ya, Kunci Semua')}
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function renderDosenConfirmInlineRoleModal(modal, state) {
+    const busy = state.dosen.busyAction === 'inline-role';
+    return `
+        <div
+            data-modal-dialog="true"
+            role="dialog"
+            aria-modal="true"
+            class="w-full max-w-[460px] bg-white border-[2.5px] border-[#308242] rounded-[12px] shadow-[0_14px_38px_rgba(48,130,66,0.22)] p-6 sm:px-8 sm:py-7 text-center space-y-4 animate-modal-in"
+        >
+            <div class="mx-auto w-14 h-14 rounded-full bg-[#C5E9CD] flex items-center justify-center">
+                ${uiIcons.exclamationCircle('w-8 h-8 text-[#308242]')}
+            </div>
+            <div class="space-y-1.5">
+                <h2 class="text-[19px] sm:text-[21px] font-bold text-[#486284]">Konfirmasi Ubah Peran Pengguna</h2>
+                <p class="text-[13.5px] text-[#5F7693]">
+                    Apakah Anda yakin ingin mengubah peran akses pengguna berikut?
+                </p>
+            </div>
+            <div class="text-left bg-[#F3FBF5] border border-[#8DD99D] rounded-[8px] p-3.5 space-y-1.5 text-[12.5px] text-[#1E293B]">
+                <p><span class="font-semibold text-[#486284]">Pengguna:</span> ${escapeHtml(modal.userName || modal.userEmail || '-')}</p>
+                <p><span class="font-semibold text-[#486284]">Email:</span> ${escapeHtml(modal.userEmail || '-')}</p>
+                <p><span class="font-semibold text-[#486284]">Peran Lama:</span> ${escapeHtml(modal.currentRoleLabel || '-')}</p>
+                <p><span class="font-semibold text-[#308242]">Peran Baru:</span> <strong class="text-[#308242]">${escapeHtml(modal.newRoleLabel || '-')}</strong></p>
+            </div>
+            <div class="flex items-center justify-center gap-4 pt-1">
+                <button type="button" data-action="close-modal" class="min-w-[100px] min-h-[40px] px-4 border border-[#8DD99D] hover:border-[#308242] text-[#486284] font-semibold text-[13px] rounded-[5px] cursor-pointer">
+                    Batal
+                </button>
+                <button
+                    type="button"
+                    data-action="dosen-confirm-inline-role-save"
+                    ${busy ? 'disabled' : ''}
+                    class="min-w-[120px] min-h-[40px] px-5 bg-[#308242] hover:bg-[#256834] text-white font-semibold text-[13px] rounded-[5px] cursor-pointer disabled:opacity-60"
+                >
+                    ${busy ? 'Menyimpan...' : 'Ya, Ubah Peran'}
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function renderConfirmResetRoleModal(modal, state) {
+    const scope = modal.scope || 'dosen';
+    const busy = scope === 'dosen' ? state.dosen.studentSaving : state.practitioner.saving;
+    return `
+        <div
+            data-modal-dialog="true"
+            role="dialog"
+            aria-modal="true"
+            class="w-full max-w-[460px] bg-white border-[2.5px] border-[#308242] rounded-[12px] shadow-[0_14px_38px_rgba(48,130,66,0.22)] p-6 sm:px-8 sm:py-7 text-center space-y-4 animate-modal-in"
+        >
+            <div class="mx-auto w-14 h-14 rounded-full bg-[#C5E9CD] flex items-center justify-center">
+                ${uiIcons.exclamationCircle('w-8 h-8 text-[#308242]')}
+            </div>
+            <div class="space-y-1.5">
+                <h2 class="text-[19px] sm:text-[21px] font-bold text-[#486284]">Konfirmasi Reset Final Role</h2>
+                <p class="text-[13.5px] text-[#5F7693]">
+                    Apakah Anda yakin ingin mengembalikan final role mahasiswa ke rekomendasi awal sistem?
+                </p>
+            </div>
+            <div class="text-left bg-[#F3FBF5] border border-[#8DD99D] rounded-[8px] p-3.5 space-y-1.5 text-[12.5px] text-[#1E293B]">
+                <p><span class="font-semibold text-[#486284]">Mahasiswa:</span> ${escapeHtml(modal.studentName || '-')} (${escapeHtml(modal.studentNim || '-')})</p>
+                <p><span class="font-semibold text-[#486284]">Role Saat Ini (Override):</span> ${escapeHtml(modal.currentRoleLabel || '-')}</p>
+                <p><span class="font-semibold text-[#308242]">Dikembalikan ke:</span> <strong class="text-[#308242]">${escapeHtml(modal.recommendedRoleLabel || '-')}</strong></p>
+            </div>
+            <div class="flex items-center justify-center gap-4 pt-1">
+                <button type="button" data-action="close-modal" class="min-w-[100px] min-h-[40px] px-4 border border-[#8DD99D] hover:border-[#308242] text-[#486284] font-semibold text-[13px] rounded-[5px] cursor-pointer">
+                    Batal
+                </button>
+                <button
+                    type="button"
+                    data-action="confirm-reset-role-save"
+                    data-scope="${escapeHtml(scope)}"
+                    ${busy ? 'disabled' : ''}
+                    class="min-w-[120px] min-h-[40px] px-5 bg-[#308242] hover:bg-[#256834] text-white font-semibold text-[13px] rounded-[5px] cursor-pointer disabled:opacity-60"
+                >
+                    ${busy ? 'Mereset...' : 'Ya, Reset'}
                 </button>
             </div>
         </div>
@@ -1963,6 +2052,12 @@ export function renderModal(state, opts = {}) {
             break;
         case 'dosen-confirm-lock-all':
             dialogHtml = renderDosenConfirmLockAllModal(state);
+            break;
+        case 'dosen-confirm-inline-role':
+            dialogHtml = renderDosenConfirmInlineRoleModal(state.modal, state);
+            break;
+        case 'confirm-reset-role':
+            dialogHtml = renderConfirmResetRoleModal(state.modal, state);
             break;
         case 'dosen-confirm-archive':
             dialogHtml = renderDosenConfirmArchiveModal(state.modal, state);

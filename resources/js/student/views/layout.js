@@ -14,7 +14,7 @@ function getHeaderIdentity(state) {
     const user = state.user;
     if (!user) return { name: 'Pengguna', label: 'Akun', mobileSub: 'Akun' };
 
-    const name = user.name || 'Nama Pengguna';
+    const name = user.name || user.email || 'Nama Pengguna';
     const userRole = String(user.user_role || user.role || 'student').toLowerCase();
 
     if (userRole === 'admin') {
