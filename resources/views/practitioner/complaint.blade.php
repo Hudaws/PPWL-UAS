@@ -57,7 +57,7 @@
         <div class="flex gap-4 mt-12 mb-8">
             <button class="flex-1 bg-[#308242] text-white font-bold py-3 rounded-md hover:bg-green-700 transition">Rincian Mahasiswa</button>
             <button class="flex-1 border border-[#308242] text-[#308242] font-bold py-3 rounded-md hover:bg-green-50 transition">Pengaduan</button>
-            <button class="flex-1 bg-[#308242] text-white font-bold py-3 rounded-md hover:bg-green-700 transition">Input Proyek</a></button>
+            <button class="flex-1 bg-[#308242] text-white font-bold py-3 rounded-md hover:bg-green-700 transition">Kelola Tim</a></button>
         </div>
     </main>
 </body>
