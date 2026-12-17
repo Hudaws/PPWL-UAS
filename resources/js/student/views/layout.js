@@ -212,7 +212,7 @@ export function renderHeader(state) {
             </button>
             <button type="button" data-action="nav-tab" data-tab="practitioner-project" class="w-full px-3.5 py-2.5 flex items-center justify-between text-[13px] font-medium text-[#486284] ${hoverBg} transition border-b ${rowBorder} min-h-[42px] cursor-pointer">
                 ${uiIcons.docEdit('w-4 h-4 text-[#308242]')}
-                <span>Input Proyek</span>
+                <span>Kelola Tim</span>
             </button>
         `;
     } else if (isAssistant) {
@@ -227,7 +227,7 @@ export function renderHeader(state) {
             </button>
             <button type="button" data-action="asprak-go-project" class="w-full px-3.5 py-2.5 flex items-center justify-between text-[13px] font-medium text-[#486284] ${hoverBg} transition border-b ${rowBorder} min-h-[42px] cursor-pointer">
                 ${uiIcons.docEdit('w-4 h-4 text-[#308242]')}
-                <span>Input Proyek</span>
+                <span>Kelola Tim</span>
             </button>
         `;
     } else {
@@ -389,7 +389,7 @@ export function renderBottomNav(activeTab, user = null) {
             { id: 'dosen-user', label: 'User' },
             { id: 'dosen-bypass', label: 'Bypass' },
             { id: 'dosen-complaints', label: 'Pengaduan', matchPrefix: 'dosen-complaint' },
-            { id: 'dosen-result', label: 'Result' },
+            { id: 'dosen-result', label: 'Kelola Tim' },
         ];
         return renderDosenBottomNav(dosenItems, activeTab);
     }
@@ -398,7 +398,7 @@ export function renderBottomNav(activeTab, user = null) {
         const practItems = [
             { id: 'practitioner-students', label: 'Rincian Mahasiswa' },
             { id: 'practitioner-complaints', label: 'Pengaduan', matchPrefix: 'practitioner-complaint' },
-            { id: 'practitioner-project', label: 'Input Proyek' },
+            { id: 'practitioner-project', label: 'Kelola Tim' },
         ];
         return renderPractitionerBottomNav(practItems, activeTab);
     }
@@ -608,7 +608,7 @@ function renderPractitionerBottomNav(items, activeTab) {
 function renderAsprakBottomNav(activeTab) {
     const items = [
         { id: 'asprak-dashboard', label: 'Tim Bimbingan' },
-        { id: 'asprak-project', label: 'Input Proyek' },
+        { id: 'asprak-project', label: 'Kelola Tim' },
         { id: 'asprak-complaints', label: 'Pengaduan', alsoMatches: ['asprak-complaint'] },
     ];
 
