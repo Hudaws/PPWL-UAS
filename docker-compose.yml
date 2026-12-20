@@ -1,0 +1,76 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sipad-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: sipad
+      DB_USERNAME: sipad
+      DB_PASSWORD: sipad_secret
+      QUEUE_CONNECTION: database
+      CACHE_STORE: database
+      SESSION_DRIVER: database
+    volumes:
+      - sipad_storage:/var/www/html/storage/app/public
+    depends_on:
+      db:
+        condition: service_healthy
+
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sipad-queue
+    restart: unless-stopped
+    command: php artisan queue:work --sleep=3 --tries=1 --timeout=60
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: sipad
+      DB_USERNAME: sipad
+      DB_PASSWORD: sipad_secret
+      QUEUE_CONNECTION: database
+      CACHE_STORE: database
+      SESSION_DRIVER: database
+    volumes:
+      - sipad_storage:/var/www/html/storage/app/public
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    container_name: sipad-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: sipad
+      MYSQL_USER: sipad
+      MYSQL_PASSWORD: sipad_secret
+      MYSQL_ROOT_PASSWORD: root_secret
+    volumes:
+      - sipad_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_secret"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  sipad_db:
+  sipad_storage:

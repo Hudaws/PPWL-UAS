@@ -1,246 +1,229 @@
-# SIPAD — Sistem Informasi Pengelolaan Tim Proyek Aplikasi Dasar / Lanjut
+# SIPAD — Sistem Informasi Pengelolaan Tim & Katalog Proyek PAD
 
-**SIPAD (Sistem Informasi PAD)** adalah aplikasi web untuk mengelola seluruh rangkaian proses pembentukan, evaluasi, dan pemantauan tim mahasiswa peserta mata kuliah **Proyek Aplikasi Dasar (PAD)** / **Proyek Aplikasi Lanjut (PAL)** pada Program Studi **D4 Rekayasa Perangkat Lunak, Sekolah Vokasi, Universitas Gadjah Mada (UGM)**.
+**UAS Praktikum Pemrograman Web Lanjut (SVPL214305)**
+- **Nama:** Misbahul Huda
+- **NIM:** 25/568209/SV/27391
+- **Program Studi:** D4 Teknologi Rekayasa Perangkat Lunak, Sekolah Vokasi, Universitas Gadjah Mada
+- **Framework:** Laravel 12 (`^12.0`), PHP `^8.2`, Tailwind CSS v4, Vite 6
 
-Sistem ini dibangun untuk menggantikan pendataan manual, mempercepat penilaian kecocokan peran (*role matching*), menjaga keadilan komposisi tim lintas angkatan, mendokumentasikan informasi proyek, serta menyediakan kanal pengaduan (*Complaint Box*) dan pengarsipan data peserta di akhir periode.
+## Video UAS
 
-> Dokumen spesifikasi kebutuhan perangkat lunak tersedia pada [`DOCS/SRS SIPAD.pdf`](DOCS/SRS%20SIPAD.pdf).
-
----
-
-## Prinsip & Arsitektur Sistem
-
-* **Human-in-the-Loop:** Sistem berperan sebagai alat bantu perhitungan skor dan eksekutor pengacakan tim, sedangkan validasi akhir, perubahan peran (*manual override*), dan penguncian data tetap dikendalikan oleh **Dosen Pengampu**.
-* **Deterministic Scoring & Grouping:** Menggunakan *Weighted Scoring Engine* (tanpa AI/ML black-box) dan algoritma **Fisher-Yates Shuffle** sehingga hasil rekomendasi dan pengacakan transparan serta dapat diaudit.
-* **Role-Based Access Control (RBAC):** Pembatasan akses API (Laravel Sanctum + middleware `role`) dan routing portal SPA untuk 5 peran pengguna (`admin`, `lecturer`, `student`, `practitioner`, `assistant`).
+- Link Video UAS: <ISI_LINK_VIDEO_DI_SINI>
 
 ---
 
-## Penjabaran Fitur
+## Deskripsi Domain
 
-### 1. Autentikasi & Validasi Whitelist KRS
-* Login via **Google OAuth** (`laravel/socialite`) dengan validasi email terverifikasi Google.
-* Pembatasan domain wajib `@mail.ugm.ac.id` dan pemeriksaan status akun pada tabel `users` (`status = 'active'`). Akun yang tidak terdaftar di whitelist atau berstatus `archived` ditolak aksesnya.
-* Mode pengembangan lokal (`APP_ENV=local`) menyediakan panel **Dev Quick Login** dan *sample data seeder* untuk pengujian seluruh peran tanpa perlu kredensial OAuth produksi.
+**SIPAD** adalah aplikasi web untuk mengelola proses pembentukan, evaluasi, dan pemantauan tim mahasiswa peserta mata kuliah **Proyek Aplikasi Dasar (PAD)** di TRPL SV UGM. Pada pengembangan UAS PPWL ini, aplikasi diperluas dengan modul **Katalog Proyek & Showcase PAD** agar hasil karya tim mahasiswa bersama mitra industri/kampus dapat dijelajahi publik, dikelola oleh admin/dosen, dan diakses melalui REST API.
 
-### 2. Master Admin (`admin`)
-* Menginisiasi dan memberikan hak akses **Dosen Pengampu** (`lecturer`) secara tunggal maupun massal berdasarkan email dan NIP.
-* Mencabut hak akses dosen jika diperlukan serta mengakses seluruh modul administrasi dosen.
-
-### 3. Dosen Pengampu (`lecturer`)
-* **Monitoring & Konfigurasi Pendaftaran:**
-  * Melihat ringkasan statistik peserta KRS, progres pengisian formulir profiling, jumlah tim khusus, dan status kunci data.
-  * Mengatur jadwal pendaftaran, jadwal rilis tim, syarat pendaftaran, tahun ajaran, dan toggle **kewajiban Role Sekunder (`is_role_2_required`)**.
-  * Mengelola daftar *skillset* untuk keempat peran (`PM`, `UIUX`, `FE`, `BE`).
-* **Manajemen User & Whitelist KRS:**
-  * Input manual email stakeholder (`student`, `lecturer`, `practitioner`, `assistant`) maupun import massal peserta KRS melalui file CSV/Excel (`.csv`, `.xlsx`, `.xls`).
-  * Mengubah peran pengguna secara *inline* dan memantau status pengisian data (`Not Submitted`, `Form Filled`, `Locked` untuk mahasiswa; `Verified` untuk non-mahasiswa).
-* **Tim Khusus / Bypass (GEMASTIK & LIDM Software):**
-  * Mendaftarkan kelompok lomba eksternal (`is_bypass = true`) agar tidak ikut diacak dalam *auto-grouping* reguler.
-* **Evaluasi, Override & Penguncian Peran:**
-  * Meninjau daftar mahasiswa, skor kecocokan, checklist skillset, dan tautan portofolio dengan status `Pending`, `Verified`, `Overriden`, serta ikon gembok saat `is_locked = true`.
-  * Melakukan verifikasi profil, memberi catatan evaluasi, mengubah peran final (*Manual Override*), mereset ke rekomendasi awal, mengekspor rekap ke CSV, serta mengunci/membuka kunci evaluasi secara global (`Lock Final Roles`).
-* **Auto-Grouping Engine & Manajemen Tim:**
-  * Membentuk tim reguler seimbang (1 `PM`, 1 `UIUX`, 1 `FE`, 1 `BE` per tim) setelah peran dikunci menggunakan **Fisher-Yates Shuffle** dalam database transaction.
-  * Menetapkan **Asisten Praktikum** (*supervisor*) untuk setiap tim dan mereset pembagian tim apabila belum dikunci.
-* **Student Archival Management:**
-  * Memfilter mahasiswa aktif berdasarkan tahun ajaran/angkatan dan mengarsipkan akun secara massal (`active` → `archived`) di akhir periode.
-
-### 4. Mahasiswa (`student`)
-* **Profil & Pemilihan Peran (Profiling Form):**
-  * Mahasiswa reguler memilih Role 1 (wajib) dan Role 2 (wajib atau opsional sesuai pengaturan dosen, anti-duplikat), mencentang skillset yang dikuasai, mengisi NIM (format UGM `YY/XXXXXX/XX/XXXXX`), serta melampirkan tautan portofolio.
-  * Mahasiswa tim eksklusif (`is_bypass = true`) hanya memilih 1 peran tanpa opsi Role 2.
-* **Weighted Scoring Engine:**
-  * Menghitung skor kecocokan untuk Role 1 dan Role 2 secara otomatis saat submit:
-    * $\text{Skor Role 1} = \left(\frac{\text{Skill Tercentang}}{\text{Total Skill Role}}\right) \times 70 + 30$
-    * $\text{Skor Role 2} = \left(\frac{\text{Skill Tercentang}}{\text{Total Skill Role}}\right) \times 70 + 15$
-* **Hasil Role & Informasi Tim:**
-  * Melihat peran final yang ditetapkan, daftar anggota tim beserta perannya, dosen/asprak pembimbing, dan detail proyek (nama proyek, *Project Owner*, dan mitra proyek).
-* **Kotak Pengaduan (Complaint Box):**
-  * Melaporkan kendala atau anggota satu tim dengan deskripsi dan unggahan bukti pendukung (gambar/PDF) yang disimpan secara privat.
-
-### 5. Praktisi Industri (`practitioner`)
-* Meninjau profil mahasiswa, checklist skillset, skor, dan portofolio.
-* Memberikan verifikasi, catatan evaluasi, serta *manual override* peran mahasiswa (selama belum dikunci oleh Dosen).
-* Mengisi/memperbarui detail proyek tim dan meninjau laporan pengaduan.
-
-### 6. Asisten Praktikum (`assistant`)
-* Melihat daftar tim bimbingan yang ditugaskan kepadanya beserta anggota dan perannya.
-* Mengisi/memperbarui detail proyek untuk tim bimbingannya.
-* Meninjau tiket pengaduan dan mengunduh bukti pendukung khusus untuk tim bimbingannya.
+- **Entitas utama katalog:** `items` (proyek showcase PAD)
+- **Field khusus domain:** `partner_name` — nama mitra atau instansi pemilik studi kasus proyek (contoh: `TRPL SV UGM`, `UMKM Kopi Merapi`, `PT. Digital Solusindo`, `GEMASTIK XIX`).
+- **Fitur tambahan utama:**
+  - Katalog publik (`/items`) dengan **pagination**, **search** (judul, deskripsi, mitra), **filter kategori**, **filter tag**, **sorting**, dan **`withQueryString()`**.
+  - Detail proyek (`/items/{slug}`) lengkap dengan **galeri gambar dokumentasi**.
+  - Form kontak publik (`/contact`) dilindungi **rate limit `throttle:3,1`** dan diproses secara asynchronous oleh **Queue Job** (`SendContactNotificationJob`, `QUEUE_CONNECTION=database`).
+  - Panel admin (`/post/*`) dilindungi middleware **`auth`** dengan login session di `/admin/login`.
+  - Dashboard admin (`/post/dashboard`) menampilkan 5 ringkasan: **Total Item**, **Total Kategori**, **Total Tag**, **Item Terbaru**, dan **Pesan Belum Dibaca**.
+  - CRUD Proyek + validasi FormRequest + upload thumbnail (menghapus file lama saat diganti/dihapus) + upload/hapus galeri gambar.
+  - CRUD Kategori dengan **Cache** (`Cache::remember('catalog_categories', ...)` dan invalidasi `Cache::forget('catalog_categories')` saat kategori diubah).
+  - CRUD Tag (relasi many-to-many lewat tabel pivot `item_tag`) dan Kotak Pesan Masuk (`/post/messages`).
+  - **REST API publik** dengan API Resource & rate limit `throttle:60,1`.
 
 ---
 
-## Tech Stack
+## Entity Relationship Diagram (ERD)
 
-| Lapisan | Teknologi | Versi / Keterangan |
-| :--- | :--- | :--- |
-| **Backend Framework** | PHP & Laravel | PHP `^8.2`, Laravel `^12.0` |
-| **API Auth & OAuth** | Laravel Sanctum & Socialite | `laravel/sanctum ^4.0`, `laravel/socialite ^5.0` (Google OAuth) |
-| **Import Data** | Maatwebsite Excel | `maatwebsite/excel ^3.1` (CSV/XLSX/XLS whitelist KRS) |
-| **Frontend** | Vanilla JS (ES Modules SPA) + Blade | Modular SPA di `resources/js/student/` dirender melalui `portal.blade.php` |
-| **Styling & Bundler** | Tailwind CSS & Vite | `tailwindcss ^4.3.4`, `@tailwindcss/vite ^4.3.4`, `vite ^6.0.11` |
-| **HTTP Client** | Axios | `axios ^1.7.4` |
-| **Database** | MySQL / SQLite | MySQL (default konfigurasi produksi/lokal), SQLite in-memory (testing) |
-| **Testing & Quality** | PHPUnit & Laravel Pint | `phpunit/phpunit ^11.5.3`, `laravel/pint ^1.13` |
+```mermaid
+erDiagram
+    CATEGORIES ||--o{ ITEMS : "memiliki"
+    ITEMS ||--o{ ITEM_IMAGES : "punya galeri"
+    ITEMS ||--o{ ITEM_TAG : "memiliki"
+    TAGS ||--o{ ITEM_TAG : "dipakai"
+    USERS ||--o| STUDENT_PROFILES : "profil"
+    USERS ||--o| STUDENT_ROLE_EVALUATIONS : "evaluasi"
+    ROLES ||--o{ SKILLS : "daftar skill"
+    TEAMS ||--o| PROJECTS : "proyek tim"
+    TEAMS ||--o{ STUDENT_PROFILES : "anggota"
+    TEAMS ||--o{ COMPLAINTS : "aduan"
+
+    CATEGORIES {
+        bigint id PK
+        string name
+        string slug UK
+        text description
+        timestamp created_at
+    }
+
+    ITEMS {
+        bigint id PK
+        bigint category_id FK
+        string title
+        string slug UK
+        string summary
+        text description
+        string partner_name "Field khusus domain"
+        string academic_year
+        string team_name
+        string repository_url
+        string thumbnail
+        boolean is_published
+        timestamp created_at
+    }
+
+    TAGS {
+        bigint id PK
+        string name
+        string slug UK
+    }
+
+    ITEM_TAG {
+        bigint item_id PK,FK
+        bigint tag_id PK,FK
+    }
+
+    ITEM_IMAGES {
+        bigint id PK
+        bigint item_id FK
+        string image_path
+        string caption
+    }
+
+    CONTACT_MESSAGES {
+        bigint id PK
+        string name
+        string email
+        string subject
+        text message
+        boolean is_read
+        timestamp read_at
+        timestamp created_at
+    }
+
+    USERS {
+        bigint id PK
+        string email UK
+        string name
+        string password
+        enum user_role
+        enum status
+    }
+```
 
 ---
 
-## Instalasi & Dependensi
+## Akun Admin Contoh (Seeder)
 
-### Prasyarat Sistem
-* **PHP** `>= 8.2` (ekstensi standar Laravel: `pdo_mysql` / `pdo_sqlite`, `mbstring`, `openssl`, `fileinfo`, `zip`, `xml`)
-* **Composer** `>= 2.x`
-* **Node.js** `>= 18.x` & **npm**
-* **MySQL / MariaDB** (atau gunakan **SQLite** untuk pengembangan cepat)
+Jalankan `php artisan migrate:fresh --seed` untuk membuat data awal (5 kategori, 8 tag, 24 proyek PAD, gambar thumbnail & galeri, 3 pesan kontak, serta akun admin berikut):
 
-### Langkah Instalasi
+| Role | Email | Password | URL Login |
+| :--- | :--- | :--- | :--- |
+| **Admin Katalog** | `admin.sipad@mail.ugm.ac.id` | `password123` | `/admin/login` |
 
-1. **Clone repositori & masuk ke direktori proyek:**
+> Untuk portal SPA SIPAD (mode `APP_ENV=local`), tersedia panel **Dev Quick Login** di `/login` dan helper `/dev/*`.
+
+---
+
+## Instalasi Lokal
+
+1. **Clone repositori & masuk ke folder proyek:**
    ```bash
-   git clone <repository-url> SIPAD_FE
-   cd SIPAD_FE
+   git clone https://github.com/Hudaws/PPWL-UAS.git
+   cd PPWL-UAS
    ```
 
-2. **Install dependensi PHP & JavaScript:**
+2. **Install dependensi PHP & frontend:**
    ```bash
    composer install
    npm install
    ```
 
-3. **Salin file environment & buat application key:**
+3. **Salin konfigurasi environment & buat key:**
    ```bash
    cp .env.example .env
    php artisan key:generate
    ```
 
-4. **Siapkan database & jalankan migrasi + seeder:**
-   Pastikan database sudah dibuat (atau sesuaikan `.env`), lalu jalankan:
-   ```bash
-   php artisan migrate --seed
-   ```
-   Seeder bawaan (`DatabaseSeeder`) akan mengisi data master 4 peran (`RoleSeeder`: `PM`, `UIUX`, `FE`, `BE`) beserta daftar skillset awalnya dan pengaturan awal aplikasi (`AppSettingSeeder`).
+4. **Konfigurasi database lokal (SQLite cepat atau MySQL) & queue/cache:**
+   - Untuk SQLite: buat file `database/database.sqlite`, set `DB_CONNECTION=sqlite` dan hapus/comment `DB_HOST/PORT/DATABASE/USERNAME/PASSWORD`.
+   - Untuk MySQL: sesuaikan `DB_CONNECTION=mysql` dan kredensial database lokal Anda.
+   - Pastikan:
+     ```env
+     QUEUE_CONNECTION=database
+     CACHE_STORE=database
+     SESSION_DRIVER=database
+     ```
 
-5. **Build aset frontend:**
+5. **Migrasi, seeder (24 item), symlink storage, dan build aset:**
    ```bash
+   php artisan migrate:fresh --seed
+   php artisan storage:link
    npm run build
    ```
 
-> **Alternatif cepat (1 perintah):** Tersedia script `composer run setup` di `composer.json` yang menjalankan `composer install`, menyalin `.env`, `key:generate`, `migrate --force`, `npm install`, dan `npm run build`.
+6. **Jalankan server, queue worker, dan pengujian:**
+   ```bash
+   # Terminal 1
+   php artisan serve --host=127.0.0.1 --port=8000
+
+   # Terminal 2 (untuk memproses SendContactNotificationJob)
+   php artisan queue:work --tries=1
+
+   # Terminal 3 (pengujian otomatis)
+   php artisan test
+   ```
 
 ---
 
-## Usage (Cara Menjalankan Proyek)
+## Daftar Endpoint
 
-### Mode Development
-Untuk menjalankan Laravel server, queue listener, log viewer (Pail), dan Vite HMR secara bersamaan:
-```bash
-composer run dev
-```
-Atau jalankan secara terpisah di dua terminal:
-```bash
-# Terminal 1 — Backend API & Web
-php artisan serve
+### Halaman Web Publik & Admin
 
-# Terminal 2 — Vite Frontend Dev Server
-npm run dev
-```
-Aplikasi dapat diakses melalui `http://localhost:8000` (atau melalui virtual host Laragon seperti `http://sipad_fe.test` sesuai konfigurasi web server lokal Anda).
+| Method | URL | Middleware | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | `web` | Beranda Portal SPA SIPAD |
+| `GET` | `/items` | `web` | Katalog publik (pagination, search, filter kategori/tag, sort, cache kategori) |
+| `GET` | `/items/{slug}` | `web` | Detail proyek beserta galeri gambar |
+| `GET` | `/contact` | `web` | Form kontak publik |
+| `POST` | `/contact` | `web`, `throttle:3,1` | Kirim pesan kontak & dispatch queue job |
+| `GET` | `/admin/login` | `web` | Form login session admin katalog |
+| `POST` | `/admin/login` | `web` | Proses autentikasi admin/dosen |
+| `POST` | `/admin/logout` | `web` | Logout session admin |
+| `GET` | `/post/dashboard` | `web`, `auth` | Dashboard ringkasan (5 card) |
+| `RESOURCE` | `/post/items` | `web`, `auth` | CRUD proyek + upload thumbnail & hapus file lama |
+| `POST` | `/post/items/{item}/images` | `web`, `auth` | Upload gambar galeri proyek |
+| `DELETE` | `/post/items/{item}/images/{image}` | `web`, `auth` | Hapus gambar galeri proyek |
+| `RESOURCE` | `/post/categories` | `web`, `auth` | CRUD kategori + `Cache::forget('catalog_categories')` |
+| `RESOURCE` | `/post/tags` | `web`, `auth` | CRUD tag teknologi |
+| `GET/DELETE` | `/post/messages` | `web`, `auth` | Daftar, baca (tandai sudah dibaca), dan hapus pesan masuk |
 
-### Login & Pengujian Cepat di Environment Lokal
-Saat `APP_ENV=local` di `.env`:
-1. Buka halaman utama (`/login` atau `/`), lalu gunakan panel **Dev Login** untuk langsung mengisi data contoh (`Seed Sample Data`) atau masuk sebagai `Admin`, `Lecturer`, `Student` (Reguler / Bypass), `Practitioner`, atau `Assistant`.
-2. Endpoint helper lokal berikut juga tersedia di prefix `/dev`:
-   * `POST /dev/seed-sample-data` — Membuat user contoh untuk semua peran, profil, evaluasi, dan setting awal.
-   * `GET /dev/users` — Melihat daftar user lokal terdaftar.
-   * `POST /dev/generate-token` — Menghasilkan token Sanctum untuk pengujian API.
+### REST API Publik Katalog (Rate Limit: `throttle:60,1`)
 
-### Menjalankan Pengujian (Automated Tests)
-Suite pengujian menggunakan SQLite in-memory (dikonfigurasi di `phpunit.xml`):
-```bash
-php artisan test
-# atau
-composer run test
-```
-Untuk memformat kode PHP sesuai standar Laravel Pint:
-```bash
-./vendor/bin/pint
-```
-
----
-
-## Struktur Proyek
-
-```text
-SIPAD_FE/
-├── app/
-│   ├── Enums/
-│   │   └── UserRole.php                 # Enum & normalisasi peran (student, lecturer, admin, assistant, practitioner)
-│   ├── Http/
-│   │   ├── Controllers/
-│   │   │   ├── Api/                     # Controller API RESTful (Auth, User, Profiling, Evaluation, Team, Complaint, Archival, Settings, Roles/Skills)
-│   │   │   └── *.php                    # Controller web / legacy view handlers
-│   │   ├── Middleware/
-│   │   │   └── EnsureUserHasRole.php    # Middleware RBAC (`role:...`)
-│   │   ├── Requests/                    # Form Request validation (Stakeholder & Lecturer)
-│   │   └── Resources/                   # API JSON Resources (UserResource, StudentProfileResource, RoleResource, SkillResource)
-│   ├── Imports/
-│   │   └── KrsWhitelistImport.php       # Importer CSV/Excel peserta KRS ke tabel users & student_profiles
-│   ├── Models/                          # Model Eloquent (User, StudentProfile, StudentRoleEvaluation, Role, Skill, Team, Project, Complaint, AppSetting)
-│   ├── Rules/
-│   │   └── NimFormat.php                # Validasi format NIM UGM (contoh: 23/500001/SV/10001)
-│   └── Services/
-│       └── ScoringEngineService.php     # Kalkulasi skor kecocokan peran (Skill 70% + Prioritas 30%)
-├── config/                              # Konfigurasi Laravel (services.php untuk Google OAuth, sanctum.php, filesystems.php, dll.)
-├── database/
-│   ├── factories/                       # Factory untuk User, StudentProfile, StudentRoleEvaluation, dll.
-│   ├── migrations/                      # Skema database (users, student_profiles, student_role_evaluations, roles, skills, teams, projects, complaints, app_settings)
-│   └── seeders/                         # DatabaseSeeder, RoleSeeder, AppSettingSeeder
-├── DOCS/
-│   └── SRS SIPAD.pdf                    # Dokumen Software Requirements Specification (SRS) SIPAD
-├── resources/
-│   ├── css/app.css                      # Entry point Tailwind CSS v4
-│   ├── js/student/                      # Aplikasi SPA Frontend (modular ES Modules)
-│   │   ├── app.js                       # Bootstrap SPA, router klien, state handlers, aksi & export CSV
-│   │   ├── api.js                       # Wrapper HTTP client Axios ke /api/v1
-│   │   ├── state.js                     # Manajemen state terpusat per peran/halaman
-│   │   ├── utils.js, icons.js, skills.js# Utilitas format, ikon SVG, dan helper skillset
-│   │   └── views/                       # Komponen render per portal (authView, dashboardView, profileView, hasilRoleView, pengaduanView, dosenView, practitionerView, asprakView, masterAdminView, greenShared, layout, modals)
-│   └── views/
-│       └── student/portal.blade.php     # Shell HTML utama SPA yang memuat Vite bundle & __SIPAD_CONFIG__
-├── routes/
-│   ├── api.php                          # Definisi seluruh endpoint API (/api/* dan /api/v1/*)
-│   └── web.php                          # Routing halaman SPA, callback OAuth, dan /dev helpers lokal
-└── tests/
-    ├── Feature/                         # Pengujian fitur API & UI (AuthSSO, Profiling, Evaluation, AutoGrouping, ComplaintBox, Archival, Settings, Whitelist)
-    └── Unit/
-```
-
----
-
-## Panduan Konfigurasi Proyek
-
-### 1. Konfigurasi Environment (`.env`)
-Berikut variabel utama yang perlu diperhatikan pada file `.env`:
-
-| Variabel | Contoh / Default | Fungsi |
+| Method | Endpoint | Response |
 | :--- | :--- | :--- |
-| `APP_ENV` | `local` / `production` | Mengaktifkan route `/dev/*` dan panel Dev Quick Login saat bernilai `local`. |
-| `APP_URL` | `http://localhost:8000` | Base URL aplikasi untuk generate link & asset. |
-| `DB_CONNECTION` | `mysql` (atau `sqlite`) | Driver database utama. Untuk SQLite, arahkan `DB_DATABASE` ke path file `.sqlite` atau hapus baris `DB_HOST/PORT/USERNAME/PASSWORD`. |
-| `DB_DATABASE` | `sipad` | Nama database MySQL yang digunakan. |
-| `GOOGLE_CLIENT_ID` | *(dari Google Cloud Console)* | Client ID OAuth 2.0 untuk login Google UGM. |
-| `GOOGLE_CLIENT_SECRET` | *(dari Google Cloud Console)* | Client Secret OAuth 2.0. |
-| `GOOGLE_REDIRECT_URI` | `http://localhost:8000/auth/google/callback` | Callback URL yang harus didaftarkan persis pada Authorized Redirect URIs di Google Cloud Console. |
-| `FILESYSTEM_DISK` | `local` | Lokasi penyimpanan file privat (seperti bukti pengaduan di `storage/app/private/complaints` serta avatar). |
-| `SESSION_DRIVER` | `database` | Penyimpanan sesi Laravel. Pastikan tabel `sessions` sudah termigrasi. |
+| `GET` | `/api/items` | Koleksi terpaginasi `ItemResource` (support `?search=&category=&tag=&sort=&per_page=`) |
+| `GET` | `/api/items/{slug}` | Detail satu proyek `ItemResource` termasuk galeri `images` |
+| `GET` | `/api/categories` | Daftar kategori `CategoryResource` (di-cache dengan key `catalog_categories`) |
+| `GET` | `/api/tags` | Daftar tag `TagResource` beserta jumlah proyek |
 
-### 2. Pengaturan Aplikasi Dinamis (`app_settings`)
-Selain `.env`, parameter operasional mata kuliah disimpan di tabel `app_settings` (diinisialisasi oleh `AppSettingSeeder`) dan dapat diubah langsung oleh **Dosen Pengampu** melalui halaman **Monitoring** (`PUT /api/v1/settings`):
+> Seluruh endpoint di atas juga tersedia di bawah prefix `/api/v1/*`. Endpoint manajemen tim SIPAD existing (`/api/v1/auth/*`, `/api/v1/evaluations/*`, `/api/v1/teams/*`, `/api/v1/complaints/*`, `/api/v1/audit-logs/*`) tetap dipertahankan dengan autentikasi `auth:sanctum` dan RBAC.
 
-* `is_role_2_required` / `is_role_2_mandatory` (`'true'` / `'false'`): Menentukan apakah mahasiswa reguler wajib memilih Role 2 saat mengisi formulir profiling dan memengaruhi status kelengkapan data (`Form Filled` vs `Not Submitted`).
-* `registration_status` (`'open'` / `'closed'`): Status pembukaan pendaftaran mahasiswa.
-* `registration_timeline`: Teks rentang jadwal pendaftaran yang tampil di portal.
-* `team_release_date`: Jadwal rilis pengumuman kelompok PAD.
-* `registration_terms`: Deskripsi syarat pendaftaran untuk mahasiswa.
-* `academic_year` (contoh: `'2026/2027'`): Tahun ajaran aktif yang menjadi acuan fitur pengarsipan mahasiswa.
+---
+
+## Catatan Deployment (Docker Compose & Production)
+
+Konfigurasi container tersedia di [`Dockerfile`](Dockerfile) dan [`docker-compose.yml`](docker-compose.yml) dengan 3 service:
+- **`app`**: container aplikasi Laravel (menjalankan `storage:link`, `migrate --force`, dan HTTP server pada port `8000`).
+- **`queue`**: worker antrean (`php artisan queue:work --sleep=3 --tries=1 --timeout=60`) agar notifikasi form kontak diproses di latar belakang.
+- **`db`**: database `mysql:8.4` dengan healthcheck dan persistent volume `sipad_db`.
+
+Menjalankan dengan Docker Compose di server Linux/lokal yang memiliki Docker:
+```bash
+cp .env.example .env
+# Edit .env produksi: APP_ENV=production, APP_DEBUG=false, APP_URL, kredensial DB
+docker compose up -d --build
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan db:seed --class=CatalogSeeder --force
+docker compose ps
+```
+
+> **Catatan keamanan:** Pastikan file `.env` tidak pernah di-commit ke repository dan `APP_DEBUG=false` pada server produksi.
