@@ -8,7 +8,7 @@
 
 ## Video UAS
 
-- Link Video UAS: <ISI_LINK_VIDEO_DI_SINI>
+- Link Video UAS: (https://drive.google.com/drive/folders/1d5XQ3vdZoYUWy6bYHsKfS7Gp3fPWS8EP?usp=sharing)
 
 ---
 
