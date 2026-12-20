@@ -6,7 +6,6 @@ use App\Models\Category;
 use App\Models\Item;
 use App\Models\Tag;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class CatalogController extends Controller
@@ -55,11 +54,7 @@ class CatalogController extends Controller
 
         $items = $query->paginate(9)->withQueryString();
 
-        $categories = Cache::remember(
-            Category::CACHE_KEY,
-            3600,
-            fn () => Category::query()->withCount('items')->orderBy('name')->get()
-        );
+        $categories = Category::cachedAll();
 
         $tags = Tag::query()->withCount('items')->orderBy('name')->get();
 

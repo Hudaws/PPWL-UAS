@@ -11,7 +11,6 @@ use App\Models\Item;
 use App\Models\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\Cache;
 
 class CatalogApiController extends Controller
 {
@@ -76,11 +75,7 @@ class CatalogApiController extends Controller
      */
     public function categories(): AnonymousResourceCollection
     {
-        $categories = Cache::remember(
-            Category::CACHE_KEY,
-            3600,
-            fn () => Category::query()->withCount('items')->orderBy('name')->get()
-        );
+        $categories = Category::cachedAll();
 
         return CategoryResource::collection($categories);
     }
