@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CatalogApiController;
 use App\Http\Controllers\Api\ComplaintController;
 use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\RoleController;
@@ -21,6 +22,14 @@ use Illuminate\Support\Facades\Route;
 */
 
 $registerRoutes = function () {
+    // 0. REST API Publik Katalog Proyek PAD (dibatasi 60 request/menit)
+    Route::middleware('throttle:60,1')->group(function () {
+        Route::get('/items', [CatalogApiController::class, 'items'])->name('catalog.items.index');
+        Route::get('/items/{slug}', [CatalogApiController::class, 'showItem'])->name('catalog.items.show');
+        Route::get('/categories', [CatalogApiController::class, 'categories'])->name('catalog.categories.index');
+        Route::get('/tags', [CatalogApiController::class, 'tags'])->name('catalog.tags.index');
+    });
+
     // A. Modul Autentikasi & SSO UGM (Proses 1.0 & 3.0)
     Route::prefix('auth')->as('auth.')->group(function () {
         Route::post('/exchange', [AuthController::class, 'exchangeCode'])->name('exchange');
