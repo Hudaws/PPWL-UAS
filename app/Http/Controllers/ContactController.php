@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendContactNotificationJob;
 use App\Models\ContactMessage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,9 @@ class ContactController extends Controller
             'message.min' => 'Isi pesan minimal 10 karakter.',
         ]);
 
-        ContactMessage::create($validated);
+        $contactMessage = ContactMessage::create($validated);
+
+        SendContactNotificationJob::dispatch($contactMessage);
 
         return redirect()
             ->route('contact.create')
