@@ -4,6 +4,8 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\StudentProfilingController;
 use App\Http\Controllers\AssistantController;
+use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\MasterAdminController;
 use App\Http\Controllers\PractitionerController;
@@ -32,6 +34,14 @@ use Illuminate\Support\Facades\Storage;
 Route::get('/', function () {
     return view('student.portal', ['initialSection' => 'home']);
 })->name('student.portal');
+
+// Katalog Proyek & Showcase PAD (Publik)
+Route::get('/items', [CatalogController::class, 'index'])->name('items.index');
+Route::get('/items/{slug}', [CatalogController::class, 'show'])->name('items.show');
+Route::get('/contact', [ContactController::class, 'create'])->name('contact.create');
+Route::post('/contact', [ContactController::class, 'store'])
+    ->middleware('throttle:3,1')
+    ->name('contact.store');
 
 Route::get('/login', function () {
     return view('student.portal', ['initialSection' => 'landing']);
