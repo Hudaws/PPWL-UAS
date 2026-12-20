@@ -17,6 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
         ]);
+
+        // Arahkan pengunjung belum login ke /admin/login untuk seluruh route /post/*
+        $middleware->redirectGuestsTo(
+            fn (Request $request) => $request->is('post') || $request->is('post/*')
+                ? route('catalog.login')
+                : route('login'),
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

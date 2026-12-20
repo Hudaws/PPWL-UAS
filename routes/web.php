@@ -1,9 +1,15 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\Admin\AdminCategoryController;
+use App\Http\Controllers\Admin\AdminItemController;
+use App\Http\Controllers\Admin\AdminMessageController;
+use App\Http\Controllers\Admin\AdminTagController;
+use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\StudentProfilingController;
 use App\Http\Controllers\AssistantController;
+use App\Http\Controllers\CatalogAuthController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\LecturerController;
@@ -42,6 +48,28 @@ Route::get('/contact', [ContactController::class, 'create'])->name('contact.crea
 Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:3,1')
     ->name('contact.store');
+
+// Autentikasi Admin Katalog (Session Blade)
+Route::get('/admin/login', [CatalogAuthController::class, 'showLoginForm'])->name('catalog.login');
+Route::post('/admin/login', [CatalogAuthController::class, 'login'])->name('catalog.login.attempt');
+Route::post('/admin/logout', [CatalogAuthController::class, 'logout'])->name('catalog.logout');
+
+// Panel Admin Katalog (/post/*) — seluruh route dilindungi middleware auth
+Route::middleware(['auth'])->prefix('post')->as('post.')->group(function () {
+    Route::get('/', fn () => redirect()->route('post.dashboard'));
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::resource('items', AdminItemController::class)->except(['show']);
+    Route::post('/items/{item}/images', [AdminItemController::class, 'storeImages'])->name('items.images.store');
+    Route::delete('/items/{item}/images/{image}', [AdminItemController::class, 'destroyImage'])->name('items.images.destroy');
+
+    Route::resource('categories', AdminCategoryController::class)->except(['show', 'create', 'edit']);
+    Route::resource('tags', AdminTagController::class)->except(['show', 'create', 'edit']);
+
+    Route::get('/messages', [AdminMessageController::class, 'index'])->name('messages.index');
+    Route::get('/messages/{message}', [AdminMessageController::class, 'show'])->name('messages.show');
+    Route::delete('/messages/{message}', [AdminMessageController::class, 'destroy'])->name('messages.destroy');
+});
 
 Route::get('/login', function () {
     return view('student.portal', ['initialSection' => 'landing']);
