@@ -150,14 +150,24 @@ export function renderAuthScreen(state) {
                         <img src="/assets/logos/logo-white.svg" alt="SIPAD" class="h-[24px] sm:h-[28px] w-auto object-contain block" />
                     </button>
 
-                    <button
-                        type="button"
-                        data-action="sso-login"
-                        ${state.authLoading ? 'disabled' : ''}
-                        class="bg-white hover:bg-[#F0F7FF] text-[#486284] font-mono font-bold text-[12px] sm:text-[13px] px-5 sm:px-7 py-1.5 min-h-[38px] rounded-[5px] transition shadow-2xs cursor-pointer"
-                    >
-                        LOGIN
-                    </button>
+                    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                        <a
+                            href="/items"
+                            class="inline-flex items-center justify-center bg-white/15 hover:bg-white/25 border border-white/40 text-white font-mono font-bold text-[12px] sm:text-[13px] px-5 sm:px-7 py-1.5 min-h-[38px] rounded-[5px] transition shadow-2xs shrink-0"
+                            title="Buka Katalog Proyek PAD (PPW2)"
+                        >
+                            PPW2
+                        </a>
+
+                        <button
+                            type="button"
+                            data-action="sso-login"
+                            ${state.authLoading ? 'disabled' : ''}
+                            class="bg-white hover:bg-[#F0F7FF] text-[#486284] font-mono font-bold text-[12px] sm:text-[13px] px-5 sm:px-7 py-1.5 min-h-[38px] rounded-[5px] transition shadow-2xs cursor-pointer"
+                        >
+                            LOGIN
+                        </button>
+                    </div>
                 </div>
             </header>
 
