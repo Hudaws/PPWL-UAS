@@ -210,24 +210,3 @@ Jalankan `php artisan migrate:fresh --seed` untuk membuat data awal (5 kategori,
 | `GET` | `/api/tags` | Daftar tag `TagResource` beserta jumlah proyek |
 
 > Seluruh endpoint di atas juga tersedia di bawah prefix `/api/v1/*`. Endpoint manajemen tim SIPAD existing (`/api/v1/auth/*`, `/api/v1/evaluations/*`, `/api/v1/teams/*`, `/api/v1/complaints/*`, `/api/v1/audit-logs/*`) tetap dipertahankan dengan autentikasi `auth:sanctum` dan RBAC.
-
----
-
-## Catatan Deployment (Docker Compose & Production)
-
-Konfigurasi container tersedia di [`Dockerfile`](Dockerfile) dan [`docker-compose.yml`](docker-compose.yml) dengan 3 service:
-- **`app`**: container aplikasi Laravel (menjalankan `storage:link`, `migrate --force`, dan HTTP server pada port `8000`).
-- **`queue`**: worker antrean (`php artisan queue:work --sleep=3 --tries=1 --timeout=60`) agar notifikasi form kontak diproses di latar belakang.
-- **`db`**: database `mysql:8.4` dengan healthcheck dan persistent volume `sipad_db`.
-
-Menjalankan dengan Docker Compose di server Linux/lokal yang memiliki Docker:
-```bash
-cp .env.example .env
-# Edit .env produksi: APP_ENV=production, APP_DEBUG=false, APP_URL, kredensial DB
-docker compose up -d --build
-docker compose exec app php artisan key:generate
-docker compose exec app php artisan db:seed --class=CatalogSeeder --force
-docker compose ps
-```
-
-> **Catatan keamanan:** Pastikan file `.env` tidak pernah di-commit ke repository dan `APP_DEBUG=false` pada server produksi.
